@@ -281,7 +281,8 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
         ## build the dataframe with the standardize_effect, the predictions and the original effects
         ## ------------------------------------------------------------------------------------------------
         effects = predictions - baseline_pred
-        features_df['effect'] = ( effects - np.mean(effects) ) / np.sqrt( np.var(effects)+0.0001 ) * ( max(predictions) - min(predictions) )
+        # paper Eq. 2: effect relative to the baseline prediction (not to the grid mean)
+        features_df['effect'] = effects / np.sqrt( np.var(effects)+0.0001 ) * ( max(predictions) - min(predictions) )
 
         features_df['predict'] = predictions
         features_df['baseline_prediction'] = baseline_pred
