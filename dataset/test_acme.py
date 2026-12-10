@@ -59,6 +59,17 @@ def test_reg_direction(reg):
     assert spearman(table.loc['x2', 'quantile'], table.loc['x2', 'effect']) < -0.99
 
 
+def test_reg_effect_relative_to_baseline(reg):
+    # paper Eq. 2: effect = (predict - baseline_prediction) / std * range, so it keeps the sign of the change from the baseline
+    _, _, acme = reg
+    table = acme.summary_table()
+    for feature in REG_FEATURES:
+        rows = table.loc[feature]
+        delta = rows['predict'] - rows['baseline_prediction']
+        scale = (rows['predict'].max() - rows['predict'].min()) / np.sqrt(np.var(delta) + 0.0001)
+        assert np.allclose(rows['effect'], delta * scale)
+
+
 def test_reg_baseline(reg):
     model, data, acme = reg
     baseline = acme.baseline_values()
