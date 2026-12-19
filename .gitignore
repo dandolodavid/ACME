@@ -132,3 +132,4 @@ dmypy.json
 
 # script outputs
 scripts/out/
+catboost_info/

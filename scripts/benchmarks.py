@@ -64,7 +64,7 @@ def synthetic(n=200):
 def make_models():
     from catboost import CatBoostRegressor
     found = {'linear': LinearRegression(), 'random_forest': RandomForestRegressor(n_estimators=100, random_state=0),
-             'catboost': CatBoostRegressor(verbose=False, random_seed=0), 'svr': SVR()}
+             'catboost': CatBoostRegressor(verbose=False, random_seed=0, allow_writing_files=False), 'svr': SVR()}
     try:  # optional: both need the OpenMP runtime (brew install libomp on macOS)
         import xgboost as xgb
         import lightgbm as lgb
