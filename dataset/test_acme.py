@@ -429,7 +429,7 @@ def test_exploration_plot_hover_text(reg):  # issue #14
 
 
 def _y_order(fig):
-    return list(dict.fromkeys(fig.data[0].y))  # categories from the bottom to the top of the plot
+    return list(fig.layout.yaxis.ticktext)  # features from the bottom to the top of the plot
 
 
 def test_summary_plot_order_global(reg):  # issue #4
@@ -456,3 +456,16 @@ def test_summary_plot_order_global_anomaly_detection(ad):  # issue #4
     weights = {'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3}
     expected = list(acme.feature_importance().index[::-1])
     assert _y_order(acme.summary_plot(local=True, order='global', weights=weights)) == expected
+
+
+def test_plot_style(reg, ad):  # clean template, height that follows the number of features, labelled AD threshold
+    _, data, acme = reg
+    fig = acme.summary_plot()
+    assert fig.layout.template.layout.plot_bgcolor == 'white'
+    assert fig.layout.height >= 450 and list(fig.layout.yaxis.ticktext) == list(acme.feature_importance().index[::-1])
+    assert acme.bar_plot().layout.height == fig.layout.height  # same number of features
+    kind, ad_data, ad_acme = ad
+    ad_acme.explain_local(ad_data.loc[kind == 1].iloc[0][AD_FEATURES])
+    local = ad_acme.summary_plot(local=True, weights={'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3})
+    assert local.layout.xaxis.range[0] < 0.5 < local.layout.xaxis.range[1]
+    assert any(a.text == 'threshold 0.5' for a in local.layout.annotations)
