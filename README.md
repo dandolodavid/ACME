@@ -59,7 +59,7 @@ from ACME.ACME import ACME
 All methods that fit something (`explain`, `explain_local`) return `self`, so calls can be chained. Every method that has a `local` parameter works on the **global** explanation by default. With `local=True`, it uses the last observation passed to `explain_local`.
 
 <details>
-  <summary><b>ACME(model, target, features=[], cat_features=[], K=50, task='regression', score_function=None)</b></summary>
+  <summary><b>ACME(model, target, features=[], cat_features=[], K=50, task='regression', score_function=None, input_as='array')</b></summary>
 
 Initialization.
 
@@ -89,6 +89,12 @@ Initialization.
     - score_function : function(model, X) -> array (default None)
         custom scoring function. It receives the model and a 2D numpy array and must return one numeric
         score per row. Required for anomaly detection, where the score must be in [0, 1]
+
+    - input_as : str (default 'array')
+        how `predict` / `predict_proba` are called: `'array'` sends a numpy array, `'dataframe'` sends a
+        DataFrame with the feature names as columns and the original dtype of the categorical features.
+        Use `'dataframe'` for sklearn Pipelines that select columns by name or for CatBoost with
+        integer-coded `cat_features`. A `score_function` always receives an array
 
 </details>
 
