@@ -352,7 +352,7 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
     # Then we are calculating the associated predictions and save the output in the format required for the plot
 
     for feature in features:
-        feature_table = predict_meta_table.loc[feature]
+        feature_table = predict_meta_table.loc[[feature]]  # keep a DataFrame even when the feature has a single grid row
         if feature in num_features:
             Z_list.append(baseline)
             meta_list.append({'feature':feature_table.index.unique()[0],
