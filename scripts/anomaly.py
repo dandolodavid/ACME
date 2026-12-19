@@ -3,7 +3,7 @@
     python scripts/anomaly.py glass                       # explain the Type-7 anomalies of Glass with Isolation Forest
     python scripts/anomaly.py synthetic                   # x-axis / y-axis / bisector outliers, known ground truth
     python scripts/anomaly.py feature-selection glass     # top-k AcME features vs random features (or: satellite)
-    python scripts/anomaly.py time                        # AcME-AD vs KernelSHAP time on Satellite
+    python scripts/anomaly.py time [--background N]       # AcME-AD vs KernelSHAP time on Satellite
     python scripts/anomaly.py tep [--model if|loda|lof|ecod] [--fault 12]
     python scripts/anomaly.py piade [--model if|loda|lof] [--equipment 2]
 
@@ -139,6 +139,8 @@ def time_comparison(a):
     anomalies = data[data['Prediction'] == 1]
     import shap
     shap_fn = lambda X: if_score(model, X)  # same score as AcME (the notebook used the opposite sign)
+    # the whole dataset as background (--background 0, as in the paper) makes KernelSHAP take hours
+    background = (data[features] if not a.background else data[features].sample(min(a.background, len(data)), random_state=0)).values
     rows = []
     for frac in (0.2, 0.4, 0.6, 0.8, 1.0):
         sample = anomalies.sample(frac=frac, random_state=0)[features]
@@ -149,7 +151,7 @@ def time_comparison(a):
             for _, r in sample.iterrows():
                 acme.explain_local(r).feature_importance(local=True)
         _, t_acme = timed(with_acme)
-        _, t_shap = timed(lambda: shap.KernelExplainer(shap_fn, data[features].values).shap_values(sample.values, silent=True))
+        _, t_shap = timed(lambda: shap.KernelExplainer(shap_fn, background).shap_values(sample.values, silent=True))
         rows.append({'anomalies': len(sample), 'acme_s': t_acme, 'kernelshap_s': t_shap})
         print(rows[-1])
     import plotly.graph_objects as go
@@ -207,6 +209,8 @@ if __name__ == '__main__':
         s.set_defaults(fn=fn)
         s.add_argument('--shap', action='store_true')
         s.add_argument('--max-anomalies', type=int)
+        if name == 'time':
+            s.add_argument('--background', type=int, default=100, help='KernelSHAP background size, 0 = all the rows')
         if name == 'feature-selection':
             s.add_argument('dataset', choices=['glass', 'satellite'])
             s.add_argument('--seeds', type=int, default=5)
