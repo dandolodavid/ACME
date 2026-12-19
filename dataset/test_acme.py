@@ -321,3 +321,14 @@ def test_input_as_dataframe_sklearn_pipeline_by_column_name():  # issue #8
 def test_input_as_is_validated():
     with pytest.raises(ValueError):
         ACME(LinearRegression(), 'y', input_as='frame')
+
+
+def test_local_explanation_with_single_level_categorical():  # issue #9
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.normal(size=200), 'b': rng.normal(size=200), 'const': 5})
+    features = ['a', 'b', 'const']
+    model = LinearRegression().fit(df[features].values, 2 * df['a'] - df['b'])
+    acme = ACME(model, 'y', features=features, cat_features=['const'], K=10).explain(df)
+    acme.explain_local(df.iloc[0][features])
+    imp = acme.feature_importance(local=True)['importance']
+    assert imp['const'] == 0 and imp['a'] > 0
