@@ -134,7 +134,7 @@ def run(name, kind=None, K=20, with_shap=False):
     save(acme.bar_plot(), f'{name}_{kind}_bar')
     print('baseline:', acme.baseline_values().iloc[0].to_dict())
 
-    top = next(f for f in imp.index if f in num)  # plotting a string-valued categorical crashes ACME (see issues)
+    top = imp.index[0]
     print(f'feature_exploration({top!r}):\n', acme.feature_exploration(top)[['original', 'predict', 'effect', 'direction']].head(4).round(3))
     save(acme.feature_exploration(top, plot=True), f'{name}_{kind}_explore_{top}')
 
