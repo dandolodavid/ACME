@@ -394,3 +394,35 @@ def test_distribution_plots_on_current_plotly_and_pandas():  # issue #12
     assert len(feature_importance_distribution_barplot(table, threshold=0.5, n_positions=2).data) >= 2
     sub = pd.DataFrame(np.random.default_rng(0).random((5, 2)), columns=['a', 'b'])
     assert len(sub_scores_distributions(sub, sub, sub.round(), sub).data) > 0
+
+
+def test_ad_default_weights_warn_instead_of_print(ad):  # issue #14
+    _, data, acme = ad
+    acme.explain_local(data.iloc[0][AD_FEATURES])
+    with pytest.warns(UserWarning, match='default weights'):
+        acme.feature_importance(local=True)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        acme.feature_importance(local=True, weights={'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3})
+
+
+def test_ad_local_bar_plot_ranks_like_the_summary_plot(ad):  # issue #14
+    kind, data, acme = ad
+    acme.explain_local(data.loc[kind == 1].iloc[0][AD_FEATURES])
+    weights = {'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3}
+    bars = acme.bar_plot(local=True, weights=weights).data[0]
+    expected = acme.feature_importance(local=True, weights=weights)['importance']
+    assert list(bars.y[::-1]) == list(expected.index)  # bar_plot sorts ascending
+
+
+def test_sum_local_scores_only_for_anomaly_detection(reg):  # issue #14
+    _, data, acme = reg
+    with pytest.raises(ValueError, match='anomaly detection'):
+        acme.sum_local_scores(data.head(2))
+
+
+def test_exploration_plot_hover_text(reg):  # issue #14
+    _, _, acme = reg
+    fig = acme.feature_exploration('x1', plot=True)
+    assert [t.hovertemplate for t in fig.data if t.name == 'actual score'] == ['Actual prediction']

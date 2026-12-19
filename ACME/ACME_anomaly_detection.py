@@ -1,3 +1,4 @@
+import warnings
 import pandas as pd
 import numpy as np
 from ACME.ACME_plot import ACME_summary_plot, feature_exploration_plot
@@ -60,7 +61,7 @@ def computeAnomalyDetectionImportance(local_table, weights={}):
         if not abs(sum(list(weights.values()))-1) < TOL:
             raise AttributeError('weights value must sum to 1')
     else:
-        print('Using default weights for anomaly detection feature importance')
+        warnings.warn('Using default weights for anomaly detection feature importance: pass weights={...} to choose them', stacklevel=3)
         weights = {'ratio':0.2,
             'distance':0.2,
             'change':0.3,

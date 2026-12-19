@@ -207,7 +207,7 @@ Generate the summary plot. Each row is a feature, sorted by importance. Each poi
 <br>
 
 <details>
-  <summary><b>ACME.bar_plot(local=False, n_features=None)</b></summary>
+  <summary><b>ACME.bar_plot(local=False, n_features=None, weights={})</b></summary>
 
 Horizontal bar plot of the feature importance.
 For anomaly detection with `local=False`, if local scores were accumulated (see `sum_local_scores`), the plot shows the aggregated local importance. Otherwise it shows the global importance.
@@ -219,6 +219,9 @@ For anomaly detection with `local=False`, if local scores were accumulated (see 
 
     - n_features : int (default None)
         plot only the `n_features` most important features
+
+    - weights : dict (default {})
+        anomaly detection with `local=True` only: the AD importance weights, as in `feature_importance`
 
     Returns:
 
