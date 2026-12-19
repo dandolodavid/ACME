@@ -374,3 +374,12 @@ def test_model_returning_a_column_vector():  # issue #11
     acme = ACME(Column(), 'y', features=['a', 'b'], K=10).explain(df)
     assert list(acme.feature_importance().index) == ['a', 'b']
     acme.explain_local(df.iloc[0])
+
+
+def test_distribution_plots_on_current_plotly_and_pandas():  # issue #12
+    from ACME.visual_utils import feature_importance_distribution_barplot, sub_scores_distributions
+    table = pd.DataFrame(np.array([[.6, .4], [.4, .6]]), columns=['a', 'b'], index=[1, 2])
+    assert len(feature_importance_distribution_barplot(table).data) == 2
+    assert len(feature_importance_distribution_barplot(table, threshold=0.5, n_positions=2).data) >= 2
+    sub = pd.DataFrame(np.random.default_rng(0).random((5, 2)), columns=['a', 'b'])
+    assert len(sub_scores_distributions(sub, sub, sub.round(), sub).data) > 0

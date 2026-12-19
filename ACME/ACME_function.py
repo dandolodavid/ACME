@@ -381,7 +381,7 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
     
     
     Z = pd.concat(Z_list).reset_index(drop=True)
-    table = pd.DataFrame.from_dict(meta_list)
+    table = pd.DataFrame(meta_list)
     Z = pd.concat([Z,table],axis=1).drop(columns=['original'])
     predictions = compute_predictions(model=model, Z=Z, features=features, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
     
