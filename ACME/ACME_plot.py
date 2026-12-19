@@ -182,7 +182,7 @@ def feature_exploration_plot(table, feature, task):
     fig.add_scatter(y = y_line,
                     x = [ actual_score,actual_score ], 
                     mode ='lines', 
-                    hovertemplate = 'Actual '+ 'score' if task in ['ad','anomaly detection'] else 'prediction',
+                    hovertemplate = 'Actual ' + ('score' if task in ['ad','anomaly detection'] else 'prediction'),
                     name = 'actual score', line = dict(color = color ,width=2,dash="dash") )
 
     # add a great point corrisponding to the the actual score
