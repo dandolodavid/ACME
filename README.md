@@ -183,7 +183,7 @@ For anomaly detection with `local=True`, it returns the ad hoc anomaly detection
 <br>
 
 <details>
-  <summary><b>ACME.summary_plot(local=False, weights={}, n_features=None)</b></summary>
+  <summary><b>ACME.summary_plot(local=False, weights={}, n_features=None, order='local')</b></summary>
 
 Generate the summary plot. Each row is a feature, sorted by importance. Each point is a quantile of that feature, and its x position is the standardized effect (or, for local plots, the prediction obtained with that quantile). The color is the quantile.
 
@@ -198,6 +198,11 @@ Generate the summary plot. Each row is a feature, sorted by importance. Each poi
     - n_features : int (default None)
         plot only the `n_features` most important features
 
+    - order : str (default 'local')
+        local plots only. `'local'` sorts the features by the importance of the observation, `'global'` by the
+        global importance: every local plot then has the same feature order, which makes observations easy to
+        compare, and `n_features` keeps the globally most important features
+
     Returns:
 
     - plotly figure
@@ -207,7 +212,7 @@ Generate the summary plot. Each row is a feature, sorted by importance. Each poi
 <br>
 
 <details>
-  <summary><b>ACME.bar_plot(local=False, n_features=None, weights={})</b></summary>
+  <summary><b>ACME.bar_plot(local=False, n_features=None, weights={}, order='local')</b></summary>
 
 Horizontal bar plot of the feature importance.
 For anomaly detection with `local=False`, if local scores were accumulated (see `sum_local_scores`), the plot shows the aggregated local importance. Otherwise it shows the global importance.
@@ -222,6 +227,9 @@ For anomaly detection with `local=False`, if local scores were accumulated (see 
 
     - weights : dict (default {})
         anomaly detection with `local=True` only: the AD importance weights, as in `feature_importance`
+
+    - order : str (default 'local')
+        `local=True` only: with `'global'` the bars show the local values but are sorted by the global importance
 
     Returns:
 
