@@ -19,6 +19,10 @@ REGRESSION_TASKS = ['r', 'reg', 'regression']
 CLASSIFICATION_TASKS = ['c', 'class', 'classification']
 AD_TASKS = ['ad', 'anomaly detection']
 
+def _check_order(order):
+    if order not in ('local', 'global'):
+        raise ValueError("order must be 'local' or 'global', got " + repr(order))
+
 class ACME():
     
     def __init__(self, model, target, features=[], cat_features=[], K=50, task='regression', score_function=None, input_as='array'):
@@ -352,7 +356,7 @@ class ACME():
         else:
             return feature_table
 
-    def summary_plot(self, local=False, weights = {}, n_features : int = None):
+    def summary_plot(self, local=False, weights = {}, n_features : int = None, order = 'local'):
         '''
         Generate the recap plot
 
@@ -372,11 +376,16 @@ class ACME():
                     importance of the score delta
         - n_features : int 
             Plot only the most important n_features features in the plot
+        - order : str {'local','global'} (default 'local')
+            local plot only: sort the features by the local importance of the observation ('local') or by the global
+            importance ('global'). With 'global' every local plot has the same feature order, so observations can be
+            compared at a glance, and n_features keeps the globally most important features
 
         Returns:
         --------
         - plotly figure
         '''
+        _check_order(order)
 
         # if desired explainability is global, task is classification and there are multi label: produce the bar plot
         if self._task in ['c','class','classification'] and type(self._label_class) is list and not local:
@@ -407,6 +416,11 @@ class ACME():
             else:
                 table = self._global_explain['meta']
                 meta['local'] = False
+
+            # the features are sorted by the 'importance' column: use the global one if requested
+            if local and order == 'global':
+                table = table.copy()
+                table['importance'] = table.index.map(self._global_explain['feature_importance']['importance'])
 
             # prepare for the plotting
             ordered_blocks = pd.DataFrame()
@@ -441,12 +455,14 @@ class ACME():
         
         return fig
 
-    def bar_plot(self, local=False, n_features = None, weights = {}):
+    def bar_plot(self, local=False, n_features = None, weights = {}, order = 'local'):
         '''
         Feature importance plot.
         For the local plot of an anomaly detection task, `weights` are the AD importance weights (see feature_importance),
         so that the bars rank the features as summary_plot(local=True) does.
+        With local=True and order='global' the bars keep the local values but are sorted by the global importance.
         '''
+        _check_order(order)
         if self._task in ['r', 'reg', 'regression']:
             title = 'Barplot of feature importance: regression'
         elif self._task in ['ad','anomaly detection']:
@@ -468,7 +484,9 @@ class ACME():
             table = self._global_explain['feature_importance']
         
         
-        table = round(table.reset_index().sort_values('importance').rename(columns={'index':'feature'}),3)
+        table = round(table.reset_index().rename(columns={'index':'feature'}),3)
+        key = table['feature'].map(self._global_explain['feature_importance']['importance']) if (local and order == 'global') else table['importance']
+        table = table.iloc[np.argsort(key.values, kind='stable')]
         if n_features:
             table = table.tail(n_features)    
         

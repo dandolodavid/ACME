@@ -426,3 +426,33 @@ def test_exploration_plot_hover_text(reg):  # issue #14
     _, _, acme = reg
     fig = acme.feature_exploration('x1', plot=True)
     assert [t.hovertemplate for t in fig.data if t.name == 'actual score'] == ['Actual prediction']
+
+
+def _y_order(fig):
+    return list(dict.fromkeys(fig.data[0].y))  # categories from the bottom to the top of the plot
+
+
+def test_summary_plot_order_global(reg):  # issue #4
+    _, data, acme = reg
+    global_order = list(acme.feature_importance().index[::-1])  # bottom -> top
+    # an observation whose local ranking differs from the global one: x2 is far from the grid centre, x1 is at it
+    obs = data.loc[0, REG_FEATURES].copy()
+    obs['x1'], obs['x2'] = data['x1'].mean(), data['x2'].max()
+    acme.explain_local(obs)
+    assert _y_order(acme.summary_plot(local=True, order='global')) == global_order
+    assert _y_order(acme.summary_plot(local=True)) != global_order
+    assert _y_order(acme.summary_plot(local=True, order='global', n_features=2)) == global_order[-2:]
+    bars = acme.bar_plot(local=True, order='global').data[0]
+    assert list(bars.y) == global_order and list(bars.x) != sorted(bars.x)
+    with pytest.raises(ValueError, match='order'):
+        acme.summary_plot(local=True, order='both')
+    with pytest.raises(ValueError, match='order'):
+        acme.bar_plot(order='both')
+
+
+def test_summary_plot_order_global_anomaly_detection(ad):  # issue #4
+    kind, data, acme = ad
+    acme.explain_local(data.loc[kind == 1].iloc[0][AD_FEATURES])
+    weights = {'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3}
+    expected = list(acme.feature_importance().index[::-1])
+    assert _y_order(acme.summary_plot(local=True, order='global', weights=weights)) == expected
