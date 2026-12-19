@@ -89,7 +89,7 @@ def build_model(kind, task, X, y, cat_idx):
         model = (MLPClassifier if clf else MLPRegressor)(hidden_layer_sizes=(15, 15), max_iter=2000, random_state=0)
     elif kind == 'catboost':
         from catboost import CatBoostClassifier, CatBoostRegressor
-        model = (CatBoostClassifier if clf else CatBoostRegressor)(verbose=False, random_seed=0, cat_features=cat_idx)
+        model = (CatBoostClassifier if clf else CatBoostRegressor)(verbose=False, random_seed=0, cat_features=cat_idx, allow_writing_files=False)
     else:
         raise ValueError(kind)
     return model.fit(X, y)
