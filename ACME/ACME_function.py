@@ -350,39 +350,37 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
     grid = meta_table[['original','quantile','type_feature']]
     predict_meta_table = grid[~grid.reset_index().duplicated().values].copy()
     
-    # prepare containers
-    Z_list = []
-    meta_list = []
-
     # for each feature we are:
     # 1) compute the quantile associated to the local feature value
-    # 2) generate the perturbated observation using the quantile learned in the fit procedure
+    # 2) generate the perturbated observations using the quantile learned in the fit procedure
     # 3) generating metadata
     # Then we are calculating the associated predictions and save the output in the format required for the plot
+    # One block per feature (the observation repeated once per grid point, with the feature replaced):
+    # building it row by row makes the cost grow with n_features x K pandas operations.
+
+    blocks = []
+    meta = {'feature': [], 'quantile': [], 'original': [], 'type_feature': []}
 
     for feature in features:
-        feature_table = predict_meta_table.loc[[feature]]  # keep a DataFrame even when the feature has a single grid row
+        feature_table = predict_meta_table.loc[[feature]]
+        originals = feature_table['original'].tolist()
+        quantiles = feature_table['quantile'].tolist()
         if feature in num_features:
-            Z_list.append(baseline)
-            meta_list.append({'feature':feature_table.index.unique()[0],
-                            'quantile':get_exact_quantile(percentile_functions[feature],baseline[feature])[0],
-                            'original':baseline[feature].values[0],
-                            'type_feature':feature_table['type_feature'].unique()[0],
-                            })
+            # the unperturbated observation is the first row of the feature
+            originals = [baseline[feature].values[0]] + originals
+            quantiles = [get_exact_quantile(percentile_functions[feature], baseline[feature])[0]] + quantiles
 
-        for idx,row in feature_table.iterrows():
-            tmp = baseline.copy()
-            tmp[feature] = row['original']
-            Z_list.append(tmp)
-            meta_list.append({'feature':idx,
-                              'quantile':row['quantile'],
-                              'original':row['original'],
-                              'type_feature':row['type_feature']
-                              })
-    
-    
-    Z = pd.concat(Z_list).reset_index(drop=True)
-    table = pd.DataFrame(meta_list)
+        block = baseline.loc[baseline.index.repeat(len(originals))].reset_index(drop=True)
+        block[feature] = originals
+        blocks.append(block)
+
+        meta['feature'] += [feature] * len(originals)
+        meta['quantile'] += quantiles
+        meta['original'] += originals
+        meta['type_feature'] += [feature_table['type_feature'].iloc[0]] * len(originals)
+
+    Z = pd.concat(blocks).reset_index(drop=True)
+    table = pd.DataFrame(meta)
     Z = pd.concat([Z,table],axis=1).drop(columns=['original'])
     predictions = compute_predictions(model=model, Z=Z, features=features, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
     
