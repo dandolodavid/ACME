@@ -351,3 +351,26 @@ def test_numeric_feature_with_missing_values():  # issue #10
         acme.explain_local(df[df['a'].isna()].iloc[0][['a', 'b']])
     with pytest.raises(ValueError):
         ACME(model, 'y', features=['a', 'b'], K=10).explain(df.assign(a=np.nan))
+
+
+def test_invalid_inputs_raise_clear_errors():  # issue #11
+    model = LinearRegression().fit(np.random.default_rng(0).normal(size=(50, 2)), np.arange(50))
+    with pytest.raises(ValueError, match='K must be'):
+        ACME(model, 'y', K=1)
+    with pytest.raises(ValueError, match='task must be'):
+        ACME(model, 'y', task='regresion')
+    from sklearn.linear_model import LogisticRegression as LR
+    clf = LR().fit(np.random.default_rng(0).normal(size=(50, 2)), np.arange(50) % 2)
+    with pytest.warns(UserWarning, match='classifier'):
+        ACME(clf, 'y')
+
+
+def test_model_returning_a_column_vector():  # issue #11
+    class Column:
+        def predict(self, X):
+            return (2 * X[:, 0] + X[:, 1]).reshape(-1, 1)
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.normal(size=100), 'b': rng.normal(size=100)})
+    acme = ACME(Column(), 'y', features=['a', 'b'], K=10).explain(df)
+    assert list(acme.feature_importance().index) == ['a', 'b']
+    acme.explain_local(df.iloc[0])
