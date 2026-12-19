@@ -200,6 +200,10 @@ class ACME():
         if len(self._global_explain.keys())==0:
             raise InterruptedError("You must first fit the acme explaination model with the 'explain' command on the same data used to train the model")
 
+        missing = [f for f in self._features if pd.isna(series[f])]
+        if missing:
+            raise ValueError('the observation has missing values in ' + str(missing) + ': it has no quantile to explain')
+
         # local class state is kept in self._local_explain, so the global explanation is not altered
         class_to_analyze = self._class_to_analyze
         if self._task  in ['c','class','classification']:

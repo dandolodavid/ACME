@@ -332,3 +332,22 @@ def test_local_explanation_with_single_level_categorical():  # issue #9
     acme.explain_local(df.iloc[0][features])
     imp = acme.feature_importance(local=True)['importance']
     assert np.isclose(imp['const'], 0, atol=1e-9) and imp['a'] > 0
+
+
+def test_numeric_feature_with_missing_values():  # issue #10
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.normal(size=300), 'b': rng.normal(size=300)})
+    df['y'] = 2 * df['a'] - df['b']
+    df.loc[df.sample(30, random_state=0).index, 'a'] = np.nan
+    model = HistGradientBoostingRegressor().fit(df[['a', 'b']], df['y'])
+    acme = ACME(model, 'y', features=['a', 'b'], K=10).explain(df)
+    table = acme.summary_table()
+    assert table['quantile'].between(0, 1).all() and table['original'].notna().all()
+    assert acme.feature_importance()['importance'].notna().all()
+    assert acme.feature_importance().index[0] == 'a'
+    acme.explain_local(df.dropna().iloc[0][['a', 'b']])
+    with pytest.raises(ValueError, match='missing values'):
+        acme.explain_local(df[df['a'].isna()].iloc[0][['a', 'b']])
+    with pytest.raises(ValueError):
+        ACME(model, 'y', features=['a', 'b'], K=10).explain(df.assign(a=np.nan))
