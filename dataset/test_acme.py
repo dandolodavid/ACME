@@ -285,3 +285,39 @@ def test_feature_exploration_plot_with_string_categorical(string_cat):  # issue 
     assert len(acme.feature_exploration('s', plot=True).data) > 0
     acme.explain_local(df.iloc[0][['a', 's']])
     assert len(acme.feature_exploration('s', local=True, plot=True).data) > 0
+
+
+class NamedColumnsModel:
+    """Fails unless it is called with a DataFrame; categorical column 'c' must keep its integer dtype."""
+    def predict(self, X):
+        assert isinstance(X, pd.DataFrame) and list(X.columns) == ['a', 'c']
+        assert pd.api.types.is_integer_dtype(X['c'])
+        return 2 * X['a'].values + X['c'].values
+
+
+def test_input_as_dataframe():  # issue #8
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.normal(size=200), 'c': rng.integers(0, 3, 200)})
+    acme = ACME(NamedColumnsModel(), 'y', features=['a', 'c'], cat_features=['c'], K=10, input_as='dataframe').explain(df)
+    acme.explain_local(df.iloc[0])
+    assert acme.feature_importance().index[0] == 'a'
+    assert acme.feature_importance(local=True).index[0] in ('a', 'c')
+
+
+def test_input_as_dataframe_sklearn_pipeline_by_column_name():  # issue #8
+    from sklearn.compose import ColumnTransformer
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.normal(size=200), 'b': rng.normal(size=200)})
+    df['y'] = 2 * df['a'] - df['b']
+    pipe = Pipeline([('ct', ColumnTransformer([('s', StandardScaler(), ['a', 'b'])])), ('lr', LinearRegression())]).fit(df[['a', 'b']], df['y'])
+    acme = ACME(pipe, 'y', features=['a', 'b'], K=10, input_as='dataframe').explain(df)
+    assert list(acme.feature_importance().index) == ['a', 'b']
+    with pytest.raises(ValueError):  # the default still sends a bare array
+        ACME(pipe, 'y', features=['a', 'b'], K=10).explain(df)
+
+
+def test_input_as_is_validated():
+    with pytest.raises(ValueError):
+        ACME(LinearRegression(), 'y', input_as='frame')

@@ -16,7 +16,7 @@ def _class_index(class_map, label_class):
 
 class ACME():
     
-    def __init__(self, model, target, features=[], cat_features=[], K=50, task='regression', score_function=None):
+    def __init__(self, model, target, features=[], cat_features=[], K=50, task='regression', score_function=None, input_as='array'):
         '''
         Initialization
         
@@ -36,8 +36,15 @@ class ACME():
             type of model task {'regression','reg','r', 'c','class','classification', 'ad','anomaly detection'}
         - score_function: fun(model, x)
             a function that has in input the model and the input data to realize the prediction. It must return a numeric score
+        - input_as: str {'array','dataframe'}
+            how the model is called. 'array' (default) passes a numpy array. 'dataframe' passes a pd.DataFrame with the
+            feature names as columns and the original dtype of the categorical features: use it for models that select
+            columns by name (e.g. sklearn Pipelines with ColumnTransformer) or that need typed categoricals (e.g. CatBoost
+            with integer-coded cat_features). It does not apply to score_function, which always receives an array.
 
         '''
+        if input_as not in ('array', 'dataframe'):
+            raise ValueError("input_as must be 'array' or 'dataframe', got " + repr(input_as))
 
         self._model = model
         self._target = target
@@ -49,6 +56,8 @@ class ACME():
         self._local_explain = {}
         self._K = K
         self._score_function = score_function
+        self._input_as = input_as
+        self._cat_dtypes = None
         self._class_to_analyze = None
         self._label_class = None
         self._sum_local_scores = pd.Series(0, index=self._features)
@@ -93,6 +102,10 @@ class ACME():
         if missing:
             raise ValueError('features not found in dataframe: ' + str(sorted(missing)))
 
+        # dtype of the categorical features, only needed when the model is called with a DataFrame
+        if self._input_as == 'dataframe':
+            self._cat_dtypes = dataframe[self._cat_features].dtypes
+
         # if the label class is given, find the corrispective position in the model class map
         # else auto set as label class the first class
         # N.B. : label_class is the class name, class_to_analyze is the label_class corrispective number in the model class map
@@ -111,7 +124,7 @@ class ACME():
             feature_table, importance_table, baseline_pred, baseline, perc_functions = computeACME( model = self._model, task = self._task, 
                                                                                 features = self._features, 
                                                                                 numeric_df = self._numeric_df, cat_df = self._cat_df,
-                                                                                score_function = self._score_function,
+                                                                                score_function = self._score_function, cat_dtypes = self._cat_dtypes,
                                                                                 K = self._K, robust = robust )
         if self._task  in ['c','class','classification']:
             
@@ -131,7 +144,7 @@ class ACME():
                 feature_table, importance_table, baseline_pred, baseline, perc_functions = computeACME( model = self._model, task = self._task,
                                                                                     features = self._features, class_to_analyze = lab,
                                                                                     numeric_df = self._numeric_df, cat_df = self._cat_df,
-                                                                                    score_function = self._score_function, 
+                                                                                    score_function = self._score_function, cat_dtypes = self._cat_dtypes,
                                                                                     K=self._K, robust = robust )
                 
                 # rename the columns in case of multilabel
@@ -205,7 +218,8 @@ class ACME():
                     percentile_functions=self._perc_functions,
                     task=self._task,
                     score_function=self._score_function,
-                    class_to_analyze=class_to_analyze)
+                    class_to_analyze=class_to_analyze,
+                    cat_dtypes=self._cat_dtypes)
         
         if self._task in ['c','class','classification']:
             local_table['class'] = local_table['class'].map({class_to_analyze : class_map[class_to_analyze]})

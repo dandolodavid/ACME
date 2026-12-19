@@ -10,7 +10,17 @@ def _percentileofscore(dataframe, feature):
 def get_exact_quantile(percentile_function, baseline_value):
     return percentile_function(score = baseline_value)/100
 
-def compute_baseline_predictions(model, baseline, task, score_function, class_to_analyze):
+def model_input(df, features, cat_dtypes=None):
+    '''
+    What the model receives: a bare numpy array (default) or, when cat_dtypes is given, a DataFrame with
+    the feature names as columns and the original dtype of the categorical features.
+    '''
+    X = df[features]
+    if cat_dtypes is None:
+        return X.values
+    return X.infer_objects().astype(cat_dtypes.to_dict())
+
+def compute_baseline_predictions(model, baseline, task, score_function, class_to_analyze, cat_dtypes=None):
     '''
     '''
     if score_function:
@@ -20,14 +30,14 @@ def compute_baseline_predictions(model, baseline, task, score_function, class_to
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # baseline prediction
-        baseline_pred = model.predict(baseline.values)[0]
+        baseline_pred = model.predict(model_input(baseline, list(baseline.columns), cat_dtypes))[0]
         
     elif task in ['c','class','classification']:
-        baseline_pred =  model.predict_proba(baseline.values)[0][class_to_analyze]
+        baseline_pred =  model.predict_proba(model_input(baseline, list(baseline.columns), cat_dtypes))[0][class_to_analyze]
 
     return baseline_pred
     
-def compute_predictions(model, Z, features, task, score_function, class_to_analyze):
+def compute_predictions(model, Z, features, task, score_function, class_to_analyze, cat_dtypes=None):
     '''
     '''
     if score_function:
@@ -38,14 +48,14 @@ def compute_predictions(model, Z, features, task, score_function, class_to_analy
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # prediciton
-        predictions = model.predict(Z.drop(columns='quantile')[features].values)
+        predictions = model.predict(model_input(Z.drop(columns='quantile'), features, cat_dtypes))
         if np.ndim(predictions) == 2 and predictions.shape[1] == 2:
             predictions = predictions[:,0]
         
     elif task in ['c','class','classification']:
         # prediciton
         # asarray also covers models whose predict_proba returns a DataFrame
-        predictions = np.asarray(model.predict_proba(Z.drop(columns='quantile')[features].values))[:,class_to_analyze]
+        predictions = np.asarray(model.predict_proba(model_input(Z.drop(columns='quantile'), features, cat_dtypes)))[:,class_to_analyze]
 
     return predictions
 
@@ -173,7 +183,7 @@ def nearest_quantile(dataframe, local_value, cat_features):
     
     return quantile.values[0]
 
-def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, class_to_analyze = None, score_function = None ):
+def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, class_to_analyze = None, score_function = None, cat_dtypes = None ):
     '''
     Params:
     -------
@@ -195,6 +205,8 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
         class to analyze in case of classification. If None the entire classification system is analyzed. 
     - score_function: fun(model, x)
         a function that has in input the model and the input data to realize the prediction. It must return a numeric score
+    - cat_dtypes: pd.Series (default None)
+        dtype of each categorical feature. If given the model receives a DataFrame instead of a numpy array
 
     Returns:
     -------
@@ -274,8 +286,8 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
         ##  Get baseline predictions for task
         ## ------------------------------------
 
-        baseline_pred = compute_baseline_predictions(model=model, baseline=baseline, task=task, score_function=score_function, class_to_analyze = class_to_analyze)
-        predictions = compute_predictions(model=model, Z=Z, features = features, task=task, score_function=score_function, class_to_analyze=class_to_analyze)
+        baseline_pred = compute_baseline_predictions(model=model, baseline=baseline, task=task, score_function=score_function, class_to_analyze = class_to_analyze, cat_dtypes=cat_dtypes)
+        predictions = compute_predictions(model=model, Z=Z, features = features, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
 
         ## ------------------------------------------------------------------------------------------------
         ## build the dataframe with the standardize_effect, the predictions and the original effects
@@ -312,7 +324,7 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
     #### TBD : at the moment, importance given in local interpretability and saved in local table is not the same obtained by global interpretability
     return table, importance_table, baseline_pred, baseline, percentile_functions
 
-def predictACME(model, series, features, percentile_functions, meta_table, task, score_function, class_to_analyze):
+def predictACME(model, series, features, percentile_functions, meta_table, task, score_function, class_to_analyze, cat_dtypes=None):
     '''
     '''
 
@@ -322,7 +334,7 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
 
     # prediction on baseline
     baseline = pd.DataFrame(series[features]).T
-    baseline_pred = compute_baseline_predictions(model=model, baseline=baseline, task=task, score_function=score_function, class_to_analyze=class_to_analyze)
+    baseline_pred = compute_baseline_predictions(model=model, baseline=baseline, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
     
     # take the necessary info from the table
     # the quantile grid depends only on the data: a multiclass meta table repeats it once per class
@@ -363,7 +375,7 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
     Z = pd.concat(Z_list).reset_index(drop=True)
     table = pd.DataFrame.from_dict(meta_list)
     Z = pd.concat([Z,table],axis=1).drop(columns=['original'])
-    predictions = compute_predictions(model=model, Z=Z, features=features, task=task, score_function=score_function, class_to_analyze=class_to_analyze)
+    predictions = compute_predictions(model=model, Z=Z, features=features, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
     
     table['predict'] = predictions
     table['baseline_prediction'] = baseline_pred
