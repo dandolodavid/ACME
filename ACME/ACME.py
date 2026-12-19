@@ -1,3 +1,4 @@
+import warnings
 import pandas as pd
 import numpy as np
 from ACME.utils import clean_list
@@ -13,6 +14,10 @@ def _class_index(class_map, label_class):
     if len(match) > 0:
         return match[0]
     raise ValueError('label_class ' + repr(label_class) + ' not found in model.classes_ ' + str(class_map.tolist()))
+
+REGRESSION_TASKS = ['r', 'reg', 'regression']
+CLASSIFICATION_TASKS = ['c', 'class', 'classification']
+AD_TASKS = ['ad', 'anomaly detection']
 
 class ACME():
     
@@ -43,6 +48,12 @@ class ACME():
             with integer-coded cat_features). It does not apply to score_function, which always receives an array.
 
         '''
+        if task not in REGRESSION_TASKS + CLASSIFICATION_TASKS + AD_TASKS:
+            raise ValueError('task must be one of ' + str(REGRESSION_TASKS + CLASSIFICATION_TASKS + AD_TASKS) + ', got ' + repr(task))
+        if not isinstance(K, (int, np.integer)) or K < 2:
+            raise ValueError('K must be an integer >= 2, got ' + repr(K))
+        if task in REGRESSION_TASKS and hasattr(model, 'classes_'):
+            warnings.warn("the model looks like a classifier but task='" + task + "': use task='classification' to explain its probabilities")
         if input_as not in ('array', 'dataframe'):
             raise ValueError("input_as must be 'array' or 'dataframe', got " + repr(input_as))
 
