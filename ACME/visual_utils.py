@@ -67,6 +67,7 @@ def feature_importance_distribution_barplot(features_occurence_table : pd.DataFr
         yaxis=dict(title=dict(text='Normalized Count', font=dict(size=18)), tickfont=dict(size=18)),
         title=dict(text=title, font=dict(size=18)) if title is not None else None,
         bargap=0.1,
+        template='plotly_white',
         legend=dict(font=dict(size=18),entrywidth=0.5),
         legend_title='Feature',
     )
@@ -130,7 +131,7 @@ def sub_scores_distributions(ratios, deltas, changes, distances_from_change, tit
             name=feature,
         ), row=2, col=2)
     
-    fig.update_layout(width=10*1.5*100, height = 6*1.5*100, font = dict(size=18))
+    fig.update_layout(width=10*1.5*100, height = 6*1.5*100, font = dict(size=18), template='plotly_white')
     fig.update_annotations(font_size=18)
     return fig
 

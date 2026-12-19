@@ -2,6 +2,13 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
+from ACME.visual_utils import colors as PALETTE
+
+TEMPLATE = 'plotly_white'
+
+def _plot_height(n_features):
+    '''One row per feature: the plot grows with the number of features instead of squeezing the points.'''
+    return max(450, 140 + 34 * n_features)
 
 def ACME_barplot_multicalss(importance_table, label_class):
 
@@ -20,7 +27,9 @@ def ACME_barplot_multicalss(importance_table, label_class):
                 color='class', 
                 orientation='h', 
                 hover_name="class",
-                title='Overall Classification Importance')
+                title='Overall Classification Importance',
+                template=TEMPLATE, color_discrete_sequence=PALETTE)
+    fig.update_layout(height=_plot_height(len(importance_table)), title={ 'y':0.95, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'})
 
     fig.update_traces(hovertemplate = 'Feature:<b>%{y}</b><br><br>Importance: %{x}<br>Class: %{hovertext}')
 
@@ -76,41 +85,69 @@ def ACME_summary_plot(plot_df, meta):
     else:
         color_local = 'black'
     
+    # one row per feature (bottom -> top). Points of the same feature are shifted by a small deterministic offset on
+    # the y axis so that they do not hide each other; the observation's own point (baseline quantile) stays on the row
+    ordered = list(dict.fromkeys(plot_df['feature']))
+    n_rows = len(ordered)
+    plot_df = plot_df.copy()
+    offset = (plot_df.groupby('feature').cumcount() % 3 - 1) * 0.12
+    offset[plot_df['quantile'] == plot_df['baseline_quantile']] = 0
+    plot_df['row'] = plot_df['feature'].map({f: i for i, f in enumerate(ordered)}) + offset
+
+    # the anomaly detection plot must also show the 0.5 threshold, with some room for the labels above the rows
+    is_ad_local = meta['task'] in ['ad','anomaly detection'] and meta['local']
+    y_range = [-0.6, n_rows - 0.4 + (0.7 if is_ad_local else 0)]
+
     # draw plot
     fig = px.scatter(round(plot_df,4), 
                         x = 'predict' if meta['local'] else 'effect', 
-                        y = 'feature', 
+                        y = 'row', 
                         color = 'quantile', size = 'size' if meta['local'] else None, 
-                        hover_data = ['original'],
+                        hover_data = {'original': True, 'feature': True, 'row': False},
                         color_continuous_scale = color_scale,
-                        labels = {'effect':label_x.lower(),'feature':'feature'}, title = title)
+                        labels = {'effect':label_x.lower()}, title = title, template = TEMPLATE)
+    fig.update_traces(marker = dict(opacity = 0.8, line = dict(width = 0.5, color = 'white')))
+    if not meta['local']:
+        fig.update_traces(marker_size = 10)
+    fig.update_yaxes(tickmode = 'array', tickvals = list(range(n_rows)), ticktext = ordered, range = y_range, title_text = 'feature')
 
     # add local score line
     shapes = [dict( 
                     type = 'line', 
-                    x0 = meta['x'], y0 = y_bottom, 
-                    x1 = meta['x'], y1 = y_top, 
+                    x0 = meta['x'], y0 = y_range[0], 
+                    x1 = meta['x'], y1 = y_range[1], 
                     line = dict(color = color_local, 
                                 width = 2,
                                 dash = 'dash')
                     )]
     # if anomaly detection add a line that marks the thresholds for state changing
-    if meta['task'] in ['ad','anomaly detection'] and meta['local']:
+    if is_ad_local:
         shapes = shapes + [dict( 
                                     type='line', 
-                                    x0 = 0.5, y0 = y_bottom, 
-                                    x1 = 0.5, y1 = y_top, 
+                                    x0 = 0.5, y0 = y_range[0], 
+                                    x1 = 0.5, y1 = y_range[1], 
                                     line = dict(color = 'black', 
                                                 width = 2,
                                                 dash = 'solid')
                                     )]
+        # make sure the threshold is inside the plot and label both lines (on opposite sides, they can be close)
+        xs = list(plot_df['predict']) + [0.5, meta['x']]
+        pad = 0.08 * (max(xs) - min(xs))
+        fig.update_xaxes(range = [min(xs) - pad, max(xs) + pad])
+        obs_on_the_right = meta['x'] >= 0.5
+        label_y = y_range[1] - 0.25
+        # the threshold label goes towards the observation (inside the plot), the score label on its far side
+        fig.add_annotation(x = 0.5, y = label_y, text = 'threshold 0.5', showarrow = False,
+                           xanchor = 'left' if obs_on_the_right else 'right', xshift = 4 if obs_on_the_right else -4)
+        fig.add_annotation(x = meta['x'], y = label_y, text = 'score ' + str(round(meta['x'], 3)), showarrow = False, font = dict(color = color_local),
+                           xanchor = 'left' if obs_on_the_right else 'right', xshift = 4 if obs_on_the_right else -4)
 
-    fig.update_layout(shapes=shapes)
+    fig.update_layout(shapes=shapes, height = _plot_height(n_rows))
     
     # set hover template
-    fig.update_traces(hovertemplate = 'Feature: <b>%{y}</b><br><br>' +  label_x + ': %{x}<br>Original value: %{customdata[0]}<br>Quantile: %{marker.color}')
+    fig.update_traces(hovertemplate = 'Feature: <b>%{customdata[1]}</b><br><br>' +  label_x + ': %{x}<br>Original value: %{customdata[0]}<br>Quantile: %{marker.color}')
 
-    return fig.update_layout( title={ 'y':0.9, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'} )
+    return fig.update_layout( title={ 'y':0.95, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'} )
 
 def feature_exploration_plot(table, feature, task):
     '''
@@ -204,7 +241,7 @@ def feature_exploration_plot(table, feature, task):
     fig.update_layout(  title='Feature ' + str(feature), 
                         yaxis_title = 'feature values', 
                         xaxis_title = 'score', 
-                        autosize=True )
+                        autosize=True, template=TEMPLATE )
     
     return fig
 

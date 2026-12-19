@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from ACME.utils import clean_list
 from ACME.ACME_function import computeACME, build_feature_exploration_table, predictACME
-from ACME.ACME_plot import ACME_summary_plot, feature_exploration_plot, ACME_barplot_multicalss
+from ACME.ACME_plot import ACME_summary_plot, feature_exploration_plot, ACME_barplot_multicalss, TEMPLATE, PALETTE, _plot_height
 from ACME.ACME_anomaly_detection import build_anomaly_detection_feature_exploration_table, computeAnomalyDetectionImportance
 import plotly.express as px
 import plotly.graph_objects as go
@@ -494,10 +494,14 @@ class ACME():
                     x='importance',
                     y='feature', 
                     orientation='h', 
-                    title = title)
+                    text='importance',
+                    title = title,
+                    template = TEMPLATE)
 
-        fig.update_traces(hovertemplate = 'Feature:<b>%{y}</b><br>Importance:%{x}')
-        return fig.update_layout( title={ 'y':0.9, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'} )
+        fig.update_traces(marker_color = PALETTE[0], texttemplate = '%{x:.3g}', textposition = 'outside', cliponaxis = False,
+                          hovertemplate = 'Feature:<b>%{y}</b><br>Importance:%{x}')
+        fig.update_layout(height = _plot_height(len(table)))
+        return fig.update_layout( title={ 'y':0.95, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'} )
     
     def summary_table(self, local=False):
         '''
