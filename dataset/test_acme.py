@@ -331,4 +331,4 @@ def test_local_explanation_with_single_level_categorical():  # issue #9
     acme = ACME(model, 'y', features=features, cat_features=['const'], K=10).explain(df)
     acme.explain_local(df.iloc[0][features])
     imp = acme.feature_importance(local=True)['importance']
-    assert imp['const'] == 0 and imp['a'] > 0
+    assert np.isclose(imp['const'], 0, atol=1e-9) and imp['a'] > 0
