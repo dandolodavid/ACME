@@ -447,4 +447,12 @@ acme_ifo.reset_local_sum_importance()
 
 </details>
 
-More examples, including comparisons with SHAP and industrial anomaly detection use cases, are in the [notebook](notebook) folder.
+More examples, including comparisons with SHAP and industrial anomaly detection use cases, are runnable scripts in the [scripts](scripts) folder (plots are written as HTML to `scripts/out/`). The datasets they use are in [dataset](dataset) and [notebook](notebook):
+
+```bash
+python scripts/tabular.py wine --shap            # regression / classification datasets (try: all)
+python scripts/benchmarks.py synthetic           # known ground truth, time and ranking vs KernelSHAP
+python scripts/anomaly.py synthetic              # AcME-AD on Isolation Forest (glass, tep, piade, ...)
+```
+
+They need `scikit-learn`, `shap`, `catboost` and `pyod` on top of the package requirements, and `plotly<6` (see the open compatibility issue).
