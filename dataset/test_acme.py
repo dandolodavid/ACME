@@ -262,3 +262,26 @@ def test_ad_global_plots(ad):
 
 if __name__ == '__main__':
     sys.exit(pytest.main([__file__, '-q']))
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Regressions for reported issues
+# ----------------------------------------------------------------------------------------------------------------
+class StringCatModel:
+    """y = 2*a + 3*(s == 'x'); column 1 holds strings."""
+    def predict(self, A):
+        return 2 * A[:, 0].astype(float) + 3.0 * (A[:, 1] == 'x')
+
+
+@pytest.fixture(scope='module')
+def string_cat():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.normal(size=300), 's': rng.choice(['x', 'y'], 300)})
+    return df, ACME(StringCatModel(), 'y', features=['a', 's'], cat_features=['s'], K=10).explain(df)
+
+
+def test_feature_exploration_plot_with_string_categorical(string_cat):  # issue #7
+    df, acme = string_cat
+    assert len(acme.feature_exploration('s', plot=True).data) > 0
+    acme.explain_local(df.iloc[0][['a', 's']])
+    assert len(acme.feature_exploration('s', local=True, plot=True).data) > 0
