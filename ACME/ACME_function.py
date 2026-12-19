@@ -5,7 +5,8 @@ from functools import partial
 
 
 def _percentileofscore(dataframe, feature):
-    return partial( stats.percentileofscore, a = dataframe[feature] )
+    # NaN is not a value of the distribution: scipy would return nan
+    return partial( stats.percentileofscore, a = dataframe[feature].dropna() )
 
 def get_exact_quantile(percentile_function, baseline_value):
     return percentile_function(score = baseline_value)/100
@@ -121,7 +122,9 @@ def create_quantile_feature_matrix(dataframe, feature, K, robust = False):
     baseline_exact_quantile = get_exact_quantile(percentile_function=percentile_function, baseline_value=x_base[feature])
     quantile = np.sort(list(quantile) + [baseline_exact_quantile])
 
-    x_j = dataframe[feature].values
+    x_j = dataframe[feature].dropna().values
+    if len(x_j) == 0:
+        raise ValueError('feature ' + repr(feature) + ' has only missing values')
     x_j_k = np.quantile(x_j,quantile)
     
     Z = pd.DataFrame( x_base ).T
