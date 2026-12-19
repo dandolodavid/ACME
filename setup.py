@@ -9,7 +9,7 @@ setup(
     author_email='dandolodavid@gmail.com',
     license='BSD 4-clause',
     packages=['ACME'],
-    install_requires=['numpy', 'pandas', 'plotly > 4.0.0' ],
+    install_requires=['numpy', 'pandas', 'scipy', 'plotly > 4.0.0' ],
 
     classifiers=[
         'Development Status :: 5 - Production/Stable',

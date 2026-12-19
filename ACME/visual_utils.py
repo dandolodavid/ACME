@@ -31,7 +31,7 @@ def feature_importance_distribution_barplot(features_occurence_table : pd.DataFr
         features_occurence_table = features_occurence_table[:n_positions]
 
     if threshold > 0:
-        features_occurence_table = features_occurence_table.applymap(lambda x: x if x >= threshold else 0)
+        features_occurence_table = features_occurence_table.where(features_occurence_table >= threshold, 0)
         other = 1 - features_occurence_table.sum(axis=1)
     
     lengend_features = features_occurence_table.columns[features_occurence_table.sum() > 0].to_list()
@@ -63,8 +63,8 @@ def feature_importance_distribution_barplot(features_occurence_table : pd.DataFr
 
     fig.update_layout(
         barmode='stack',
-        xaxis=dict(title='Ranking Position', tickmode='array', tickvals=features_occurence_table.index, tickfont=dict(size=18),  titlefont=dict(size=18)),
-        yaxis=dict(title='Normalized Count', titlefont=dict(size=18), tickfont=dict(size=18)),
+        xaxis=dict(title=dict(text='Ranking Position', font=dict(size=18)), tickmode='array', tickvals=features_occurence_table.index, tickfont=dict(size=18)),
+        yaxis=dict(title=dict(text='Normalized Count', font=dict(size=18)), tickfont=dict(size=18)),
         title=dict(text=title, font=dict(size=18)) if title is not None else None,
         bargap=0.1,
         legend=dict(font=dict(size=18),entrywidth=0.5),

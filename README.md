@@ -461,4 +461,4 @@ python scripts/benchmarks.py synthetic           # known ground truth, time and 
 python scripts/anomaly.py synthetic              # AcME-AD on Isolation Forest (glass, tep, piade, ...)
 ```
 
-They need `scikit-learn`, `shap`, `catboost` and `pyod` on top of the package requirements, and `plotly<6` (see the open compatibility issue).
+Their extra requirements (`scikit-learn`, `shap`, `catboost`, `pyod`, ...) are listed in [deps.txt](deps.txt).

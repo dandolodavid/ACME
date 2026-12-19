@@ -160,7 +160,7 @@ class ACME():
                 
                 # rename the columns in case of multilabel
                 if len(label_list) > 1:
-                    importance_table.rename( columns = { 'importance' : 'importance_class_' + str(label_class[lab]) }, inplace=True )
+                    importance_table = importance_table.rename( columns = { 'importance' : 'importance_class_' + str(label_class[lab]) } )
                 
                 # save the results
                 class_stack_importance.append(importance_table)
@@ -175,7 +175,7 @@ class ACME():
             if len(label_list) > 1:
                 class_stack_importance['importance'] = class_stack_importance.sum(axis=1).values
 
-            class_stack_importance.sort_values('importance', ascending = False, inplace=True)
+            class_stack_importance = class_stack_importance.sort_values('importance', ascending = False)
             importance_table = class_stack_importance
 
         # create the outputs
