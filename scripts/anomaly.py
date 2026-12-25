@@ -174,8 +174,8 @@ def tep(a):
     for i, (d, cont) in datasets.items():
         if a.fault and i != a.fault:
             continue
-        _, _, pred = fit_detector(a.model, d, features, cont, **({'n_estimators': 200, 'max_samples': 128} if a.model == 'if' else {}))
-        rows.append({'fault': i, **prf(d['Target'], pred), 'avg_precision': round(average_precision_score(d['Target'], pred), 4)})
+        model, score_fn, pred = fit_detector(a.model, d, features, cont, **({'n_estimators': 200, 'max_samples': 128} if a.model == 'if' else {}))
+        rows.append({'fault': i, **prf(d['Target'], pred), 'avg_precision': round(average_precision_score(d['Target'], score_fn(model, d[features])), 4)})
     print(pd.DataFrame(rows).set_index('fault').to_string())
     if not a.fault:
         return
