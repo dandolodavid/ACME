@@ -469,3 +469,25 @@ def test_plot_style(reg, ad):  # clean template, height that follows the number 
     local = ad_acme.summary_plot(local=True, weights={'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3})
     assert local.layout.xaxis.range[0] < 0.5 < local.layout.xaxis.range[1]
     assert any(a.text == 'threshold 0.5' for a in local.layout.annotations)
+
+
+class NoPredict:
+    """Only usable through a score_function."""
+
+
+@pytest.fixture(scope='module')
+def abc():
+    return pd.DataFrame(np.random.default_rng(0).normal(size=(200, 3)), columns=['a', 'b', 'c'])
+
+
+def linear_score(model, X):
+    return 3 * X[:, 0] + 2 * X[:, 1] + X[:, 2]
+
+
+def test_score_function_returning_a_column_vector(abc):  # issue #32
+    column = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=lambda m, X: linear_score(m, X).reshape(-1, 1)).explain(abc)
+    flat = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=linear_score).explain(abc)
+    pd.testing.assert_frame_equal(column.summary_table(), flat.summary_table())
+    column.explain_local(abc.iloc[0])
+    flat.explain_local(abc.iloc[0])
+    pd.testing.assert_frame_equal(column.summary_table(local=True), flat.summary_table(local=True))
