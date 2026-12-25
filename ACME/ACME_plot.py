@@ -22,7 +22,7 @@ def ACME_barplot_multicalss(importance_table, label_class):
         plot_df = pd.concat([plot_df,tmp],axis=0)
         i+=1
     
-    fig = px.bar(round(plot_df.iloc[::-1].reset_index().rename(columns={'index':'feature'}),3), 
+    fig = px.bar(plot_df.iloc[::-1].reset_index().rename(columns={'index':'feature'}), 
                 x='importance',y='feature', 
                 color='class', 
                 orientation='h', 
@@ -31,7 +31,7 @@ def ACME_barplot_multicalss(importance_table, label_class):
                 template=TEMPLATE, color_discrete_sequence=PALETTE)
     fig.update_layout(height=_plot_height(len(importance_table)), title={ 'y':0.95, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'})
 
-    fig.update_traces(hovertemplate = 'Feature:<b>%{y}</b><br><br>Importance: %{x}<br>Class: %{hovertext}')
+    fig.update_traces(hovertemplate = 'Feature:<b>%{y}</b><br><br>Importance: %{x:.6~g}<br>Class: %{hovertext}')
 
     return fig
 
@@ -61,7 +61,7 @@ def ACME_summary_plot(plot_df, meta):
     '''
     color_scale =  ['midnightblue','lightskyblue','limegreen']
     label_x = 'Predict' if meta['local'] else 'Standardized effect'
-    title = 'Local AcME: observation ID ' + str(meta['index']) + '. Predicted: ' + str(round(meta['x'],3)) if meta['local'] else 'AcME Global Importance'
+    title = 'Local AcME: observation ID ' + str(meta['index']) + '. Predicted: ' + f"{meta['x']:.6g}" if meta['local'] else 'AcME Global Importance'
 
     # set the bottom and the top of the plot
     y_bottom = meta['y_bottom']
@@ -92,6 +92,8 @@ def ACME_summary_plot(plot_df, meta):
     plot_df = plot_df.copy()
     offset = (plot_df.groupby('feature').cumcount() % 3 - 1) * 0.12
     offset[plot_df['quantile'] == plot_df['baseline_quantile']] = 0
+    # only shown in the hover, where categories may be strings: format the numbers here
+    plot_df['original'] = [f'{v:.6g}' if isinstance(v, float) else v for v in plot_df['original']]
     plot_df['row'] = plot_df['feature'].map({f: i for i, f in enumerate(ordered)}) + offset
 
     # the anomaly detection plot must also show the 0.5 threshold, with some room for the labels above the rows
@@ -99,7 +101,7 @@ def ACME_summary_plot(plot_df, meta):
     y_range = [-0.6, n_rows - 0.4 + (0.7 if is_ad_local else 0)]
 
     # draw plot
-    fig = px.scatter(round(plot_df,4), 
+    fig = px.scatter(plot_df, 
                         x = 'predict' if meta['local'] else 'effect', 
                         y = 'row', 
                         color = 'quantile', size = 'size' if meta['local'] else None, 
@@ -145,7 +147,7 @@ def ACME_summary_plot(plot_df, meta):
     fig.update_layout(shapes=shapes, height = _plot_height(n_rows))
     
     # set hover template
-    fig.update_traces(hovertemplate = 'Feature: <b>%{customdata[1]}</b><br><br>' +  label_x + ': %{x}<br>Original value: %{customdata[0]}<br>Quantile: %{marker.color}')
+    fig.update_traces(hovertemplate = 'Feature: <b>%{customdata[1]}</b><br><br>' +  label_x + ': %{x:.6~g}<br>Original value: %{customdata[0]}<br>Quantile: %{marker.color:.6~g}')
 
     return fig.update_layout( title={ 'y':0.95, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'} )
 

@@ -628,3 +628,18 @@ def test_sum_local_scores_with_duplicated_index_and_weights(ad):  # issue #43
     bars = acme.bar_plot().data[0]
     acme.reset_local_sum_importance()
     assert np.allclose(pd.Series(bars.x, index=bars.y)[AD_FEATURES], expected, atol=1e-3)
+
+
+def test_plots_do_not_round_the_data(abc, cls):  # issue #31
+    acme = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=lambda m, X: 1e-6 * linear_score(m, X)).explain(abc)
+    acme.explain_local(abc.iloc[0])
+    for local in (False, True):
+        bars = acme.bar_plot(local=local).data[0]
+        assert np.allclose(bars.x[::-1], acme.feature_importance(local=local)['importance'], rtol=1e-9, atol=0) and min(bars.x) > 0
+    points = acme.summary_plot(local=True).data[0]
+    assert np.allclose(np.sort(points.x), np.sort(acme.summary_table(local=True)['predict']), rtol=1e-9, atol=0)
+
+    model, data = cls
+    multi = ACME(model, 'pred', features=CLS_FEATURES, task='class', K=10).explain(data)
+    first_class = multi.summary_plot().data[-1]
+    assert np.allclose(np.sort(first_class.x), np.sort(multi.feature_importance()['importance_class_0']), rtol=1e-9, atol=0)
