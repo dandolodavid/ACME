@@ -31,13 +31,19 @@ def model_input(df, features, cat_dtypes=None):
         return X.values
     return X.infer_objects().astype(cat_dtypes.to_dict())
 
+def _score_input(df):
+    '''What score_function receives: a float array, or an object array when some category is not a number.'''
+    try:
+        return df.values.astype(np.float64)
+    except ValueError:
+        return df.values.astype(object)
+
 def compute_baseline_predictions(model, baseline, task, score_function, class_to_analyze, cat_dtypes=None):
     '''
     '''
     if score_function:
         # if the score function is available
-        baseline = np.array(baseline.values, dtype=np.float64)
-        baseline_pred = _one_score_per_row(score_function(model, baseline))[0]
+        baseline_pred = _one_score_per_row(score_function(model, _score_input(baseline)))[0]
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # baseline prediction
@@ -53,9 +59,7 @@ def compute_predictions(model, Z, features, task, score_function, class_to_analy
     '''
     if score_function:
         # if the score function is available
-        matrix_Z = np.array(Z.drop(columns='quantile')[features].values, dtype=np.float64)
-        predictions = _one_score_per_row(score_function(model, matrix_Z))
-        # predictions = score_function( model, Z.drop(columns='quantile')[features].values )
+        predictions = _one_score_per_row(score_function(model, _score_input(Z[features])))
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # prediciton
