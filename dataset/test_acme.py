@@ -593,3 +593,11 @@ def test_missing_category_is_not_a_level(string_cat):  # issue #40
     assert list(acme.summary_table().loc['s', 'original']) == ['x', 'y']
     with pytest.raises(ValueError, match='only missing values'):
         ACME(StringCatModel(), 'y', features=['a', 's'], cat_features=['s'], K=10).explain(df.head(20))
+
+
+@pytest.mark.parametrize('kind', [pd.Index, np.array, tuple])
+def test_features_can_be_any_sequence(reg, kind):  # issue #42
+    model, data, acme = reg
+    other = ACME(model, 'pred', features=kind(REG_FEATURES), cat_features=kind(['c']), K=50).explain(data)
+    pd.testing.assert_frame_equal(other.feature_importance(), acme.feature_importance())
+    other.explain_local(data.iloc[0])
