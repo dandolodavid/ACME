@@ -34,7 +34,7 @@ def compute_baseline_predictions(model, baseline, task, score_function, class_to
     if score_function:
         # if the score function is available
         baseline = np.array(baseline.values, dtype=np.float64)
-        baseline_pred = score_function( model, baseline)[0]
+        baseline_pred = _first_column(score_function(model, baseline))[0]
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # baseline prediction
