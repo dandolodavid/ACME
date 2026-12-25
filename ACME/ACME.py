@@ -80,6 +80,14 @@ class ACME():
         self._label_class = None
         self._sum_local_scores = pd.Series(0, index=self._features)
 
+    def _explanation(self, local):
+        '''The stored explanation, or a clear error if the method that computes it was not called yet.'''
+        if not self._global_explain:
+            raise RuntimeError('call explain() first, on the data used to train the model')
+        if local and not self._local_explain:
+            raise RuntimeError('call explain_local() first, on the observation to explain')
+        return self._local_explain if local else self._global_explain
+
     def explain(self, dataframe, robust = False, label_class = None):    
         '''
         Fit the acme explainability.
@@ -219,8 +227,7 @@ class ACME():
         # else auto set as label class the first class
         # N.B. : label_class is the class name, class_to_analyze is the label_class corrispective number in the model class map
 
-        if len(self._global_explain.keys())==0:
-            raise InterruptedError("You must first fit the acme explaination model with the 'explain' command on the same data used to train the model")
+        self._explanation(local=False)
 
         missing = [f for f in self._features if pd.isna(series[f])]
         if missing:
@@ -246,7 +253,7 @@ class ACME():
         local_table, local_importance_table, local_baseline_pred, local_baseline = predictACME(model=self._model,
                     series=series,
                     features=self._features,
-                    meta_table=self._global_explain['meta'],
+                    meta_table=self._explanation(local=False)['meta'],
                     percentile_functions=self._perc_functions,
                     task=self._task,
                     score_function=self._score_function,
@@ -297,7 +304,7 @@ class ACME():
         # calculate the importance for the selected row anomaly detection task
         if self._task in ['ad','anomaly detection'] and local:
 
-            local_table = self._local_explain['meta'].drop(columns='size').copy()
+            local_table = self._explanation(local=True)['meta'].drop(columns='size').copy()
             importance_df = computeAnomalyDetectionImportance(local_table, weights = weights)   
 
             if sum_local:
@@ -307,11 +314,11 @@ class ACME():
 
         # if local and not anomaly detection then we return the local importance
         elif self._task not in ['ad','anomaly detection'] and local:
-            return self._local_explain['feature_importance']
+            return self._explanation(local=True)['feature_importance']
 
         # else simply return the importance calculated by acme for global explain
         else:
-            return self._global_explain['feature_importance']
+            return self._explanation(local=False)['feature_importance']
     
     def sum_local_scores(self,dataframe):
         '''
@@ -352,9 +359,9 @@ class ACME():
 
         # extract the desired table
         if local:
-            table = self._local_explain['meta']
+            table = self._explanation(local=True)['meta']
         else:
-            table = self._global_explain['meta']
+            table = self._explanation(local=False)['meta']
 
         # build the correct feature exploration table
         if self._task in ['ad','anomaly detection']:
@@ -402,7 +409,7 @@ class ACME():
 
         # if desired explainability is global, task is classification and there are multi label: produce the bar plot
         if self._task in ['c','class','classification'] and type(self._label_class) is list and not local:
-            fig = ACME_barplot_multicalss(self._global_explain['feature_importance'], self._label_class)
+            fig = ACME_barplot_multicalss(self._explanation(local=False)['feature_importance'], self._label_class)
 
         # generate the quantile/feature/effect plot
         else:       
@@ -411,29 +418,29 @@ class ACME():
             meta['local'] = False
 
             if self._task  in ['c','class','classification']:
-                meta['label_class'] = self._local_explain['label_class'] if local else self._label_class
+                meta['label_class'] = self._explanation(local=True)['label_class'] if local else self._label_class
                 meta['local'] = False
                 
             if local:
-                table = self._local_explain['meta']
+                table = self._explanation(local=True)['meta']
                 meta['local'] = True
-                meta['index'] = self._local_explain['local_name']
-                meta['baseline'] = self._local_explain['baseline_pred']
+                meta['index'] = self._explanation(local=True)['local_name']
+                meta['baseline'] = self._explanation(local=True)['baseline_pred']
 
                 if self._task in ['ad','anomaly detection']:
-                    local_table = self._local_explain['meta'].drop(columns='size').copy()
+                    local_table = self._explanation(local=True)['meta'].drop(columns='size').copy()
                     importance_df = computeAnomalyDetectionImportance(local_table, weights = weights)
                     table = table.drop(columns=['importance'])
                     table = table.merge(importance_df[['importance']],left_index=True,right_index=True)
                     
             else:
-                table = self._global_explain['meta']
+                table = self._explanation(local=False)['meta']
                 meta['local'] = False
 
             # the features are sorted by the 'importance' column: use the global one if requested
             if local and order == 'global':
                 table = table.copy()
-                table['importance'] = table.index.map(self._global_explain['feature_importance']['importance'])
+                table['importance'] = table.index.map(self._explanation(local=False)['feature_importance']['importance'])
 
             # prepare for the plotting
             ordered_blocks = pd.DataFrame()
@@ -485,20 +492,20 @@ class ACME():
 
         if local:
             table = self.feature_importance(local=True, weights=weights)
-            title = 'Local importance observation ID: ' + str(self._local_explain['local_name']) + '.<br>'+title
+            title = 'Local importance observation ID: ' + str(self._explanation(local=True)['local_name']) + '.<br>'+title
         elif self._task in ['ad', 'anomaly detection']:
             if self._sum_local_scores.sum()>0:
                 table = self._sum_local_scores.sort_values(ascending=False)
                 table = pd.DataFrame(table).rename(columns={0:'importance'})
             else:
                 print('Sum local scores is 0, default global importance is used')
-                table = self._global_explain['feature_importance']
+                table = self._explanation(local=False)['feature_importance']
         else:
-            table = self._global_explain['feature_importance']
+            table = self._explanation(local=False)['feature_importance']
         
         
         table = round(table.reset_index().rename(columns={'index':'feature'}),3)
-        key = table['feature'].map(self._global_explain['feature_importance']['importance']) if (local and order == 'global') else table['importance']
+        key = table['feature'].map(self._explanation(local=False)['feature_importance']['importance']) if (local and order == 'global') else table['importance']
         table = table.iloc[np.argsort(key.values, kind='stable')]
         if n_features:
             table = table.tail(n_features)    
@@ -521,18 +528,18 @@ class ACME():
         Expose the global or local summary table
         '''
         if local:
-            return self._local_explain['meta'].drop(columns='size')     
+            return self._explanation(local=True)['meta'].drop(columns='size')     
         else: 
-            return self._global_explain['meta'].drop(columns='size')
+            return self._explanation(local=False)['meta'].drop(columns='size')
             
     def baseline_values(self, local=False):
         '''
         Expose the baseline vector used for AcME
         '''
         if local:
-            return self._local_explain['baseline']
+            return self._explanation(local=True)['baseline']
         else:
-            return self._global_explain['baseline']
+            return self._explanation(local=False)['baseline']
 
     def metadata(self):
 
