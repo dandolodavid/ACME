@@ -243,7 +243,9 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
             feature_predictions = predictions[start:start + len(grids[feature])]
             start += len(grids[feature])
             effect = feature_predictions - baseline_pred
-            effects.append( effect / np.sqrt( np.var(effect)+0.0001 ) * ( max(feature_predictions) - min(feature_predictions) ) )
+            std = np.std(effect)
+            # a feature that never moves the prediction has no spread to standardize by: its effect is 0
+            effects.append( effect / std * np.ptp(feature_predictions) if std > 0 else np.zeros(len(effect)) )
 
         table = meta.copy()
         table.insert(0, 'effect', np.concatenate(effects))
