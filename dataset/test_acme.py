@@ -506,3 +506,11 @@ def test_multi_output_models_are_refused(abc, n_outputs):  # issue #33
         ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=lambda m, X: outputs(X)).explain(abc)
     # the way out suggested by the message
     ACME(MultiOutput(), 'y', features=['a', 'b', 'c'], K=10, score_function=lambda m, X: m.predict(X)[:, 1]).explain(abc)
+
+
+def test_score_function_with_string_categories(string_cat):  # issue #34
+    df, by_predict = string_cat
+    acme = ACME(StringCatModel(), 'y', features=['a', 's'], cat_features=['s'], K=10, score_function=lambda m, X: m.predict(X)).explain(df)
+    pd.testing.assert_frame_equal(acme.summary_table(), by_predict.summary_table())
+    acme.explain_local(df.iloc[0][['a', 's']])
+    assert np.isclose(acme.summary_table(local=True)['baseline_prediction'].iloc[0], 2 * df['a'][0] + 3 * (df['s'][0] == 'x'))

@@ -87,8 +87,8 @@ Initialization.
         one of {'regression','reg','r', 'classification','class','c', 'anomaly detection','ad'}
 
     - score_function : function(model, X) -> array (default None)
-        custom scoring function. It receives the model and a 2D numpy array and must return one numeric
-        score per row. Required for anomaly detection, where the score must be in [0, 1]
+        custom scoring function. It receives the model and a 2D numpy array (of floats, or of objects when
+        a categorical feature holds strings) and must return one numeric score per row. Required for anomaly detection, where the score must be in [0, 1]
 
     - input_as : str (default 'array')
         how `predict` / `predict_proba` are called: `'array'` sends a numpy array, `'dataframe'` sends a
