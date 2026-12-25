@@ -266,7 +266,7 @@ For anomaly detection, each quantile is also labelled `normal` or `anomalies` de
 <br>
 
 <details>
-  <summary><b>ACME.sum_local_scores(dataframe)</b> &nbsp;/&nbsp; <b>ACME.reset_local_sum_importance()</b></summary>
+  <summary><b>ACME.sum_local_scores(dataframe, weights={})</b> &nbsp;/&nbsp; <b>ACME.reset_local_sum_importance()</b></summary>
 
 Anomaly detection only. `sum_local_scores` runs `explain_local` and `feature_importance(local=True, sum_local=True)` on every row of `dataframe` and accumulates the local importance. `bar_plot()` then shows which features explain that group of anomalies.
 
@@ -276,6 +276,9 @@ Anomaly detection only. `sum_local_scores` runs `explain_local` and `feature_imp
 
     - dataframe : pd.DataFrame
         observations to explain (typically the detected anomalies). It must contain the features
+
+    - weights : dict (default {})
+        AD importance weights, same as in `feature_importance`
 
 </details>
 
