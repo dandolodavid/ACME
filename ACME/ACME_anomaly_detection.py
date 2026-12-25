@@ -2,8 +2,6 @@ import warnings
 import pandas as pd
 import numpy as np
 from ACME.ACME_plot import ACME_summary_plot, feature_exploration_plot
-if int(pd.__version__.split('.')[0]) < 3:  # the option has no effect (and is deprecated) since pandas 3
-    pd.options.mode.chained_assignment = None
 TOL = 1e-6
 
 def build_anomaly_detection_feature_exploration_table(local_table, feature):
