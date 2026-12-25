@@ -8,6 +8,10 @@ def most_frequent(List):
     occurence_count = Counter(List) 
     return occurence_count.most_common(1)[0][0]
 
+def is_anomaly(score):
+    '''The AcME-AD convention: 0.5 is already an anomaly (paper, Eq. 4).'''
+    return score >= 0.5
+
 def clean_list(List,to_keep):
     out = List.copy()
     for i in List:
