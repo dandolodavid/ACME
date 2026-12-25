@@ -104,6 +104,9 @@ class ACME():
                 candidates = self._features if self._features else dataframe.drop(columns=[self._target]).columns.to_list()
                 self._numeric_features = [f for f in candidates if f not in self._cat_features]
         self._numeric_df = dataframe[ self._numeric_features ].copy()
+        # booleans have no mean/quantiles: use them as 0/1
+        bool_features = self._numeric_df.select_dtypes(['bool', 'boolean']).columns
+        self._numeric_df = self._numeric_df.astype({f: float for f in bool_features})
         
         # create the dataframe for cat feature
         self._cat_df = None
@@ -219,6 +222,12 @@ class ACME():
         missing = [f for f in self._features if pd.isna(series[f])]
         if missing:
             raise ValueError('the observation has missing values in ' + str(missing) + ': it has no quantile to explain')
+
+        # same 0/1 as in explain()
+        bool_features = [f for f in self._numeric_features if isinstance(series[f], (bool, np.bool_))]
+        if bool_features:
+            series = series.astype(object)
+            series[bool_features] = series[bool_features].astype(float)
 
         # local class state is kept in self._local_explain, so the global explanation is not altered
         class_to_analyze = self._class_to_analyze
