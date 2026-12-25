@@ -66,7 +66,7 @@ def test_reg_effect_relative_to_baseline(reg):
     for feature in REG_FEATURES:
         rows = table.loc[feature]
         delta = rows['predict'] - rows['baseline_prediction']
-        scale = (rows['predict'].max() - rows['predict'].min()) / np.sqrt(np.var(delta) + 0.0001)
+        scale = (rows['predict'].max() - rows['predict'].min()) / np.std(delta)
         assert np.allclose(rows['effect'], delta * scale)
 
 
@@ -552,3 +552,16 @@ def test_features_named_like_internal_columns(abc, name):  # issue #41
     assert np.allclose(acme.feature_importance(local=True)['importance'], expected.feature_importance(local=True)['importance'])
     for local in (False, True):
         assert len(acme.summary_plot(local=local).data) > 0 and len(acme.feature_exploration(name, local=local, plot=True).data) > 0
+
+
+def test_importance_is_scale_invariant(abc):  # issue #30
+    def importance(s):
+        acme = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=20, score_function=lambda m, X: s * linear_score(m, X)).explain(abc)
+        return acme.feature_importance()['importance'] / s
+    for s in (1e-2, 1e-4, 1e4):
+        assert np.allclose(importance(s), importance(1))
+
+
+def test_constant_prediction_has_zero_importance(abc):  # issue #30: no 0/0
+    acme = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=20, score_function=lambda m, X: X[:, 0]).explain(abc)
+    assert (acme.feature_importance()['importance'][['b', 'c']] == 0).all()
