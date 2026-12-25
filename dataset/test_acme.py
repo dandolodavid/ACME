@@ -583,3 +583,13 @@ def test_boolean_features_are_used_as_0_1(abc, dtype, input_as):  # issue #39
     b.explain_local(as_float.iloc[0])
     pd.testing.assert_frame_equal(a.feature_importance(local=True), b.feature_importance(local=True))
     pd.testing.assert_series_equal(as_bool.iloc[0], before)  # the caller's data is not touched
+
+
+def test_missing_category_is_not_a_level(string_cat):  # issue #40
+    df, _ = string_cat
+    df = df.copy()
+    df.loc[df.index[:20], 's'] = np.nan
+    acme = ACME(StringCatModel(), 'y', features=['a', 's'], cat_features=['s'], K=10).explain(df)
+    assert list(acme.summary_table().loc['s', 'original']) == ['x', 'y']
+    with pytest.raises(ValueError, match='only missing values'):
+        ACME(StringCatModel(), 'y', features=['a', 's'], cat_features=['s'], K=10).explain(df.head(20))
