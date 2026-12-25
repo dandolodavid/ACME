@@ -320,16 +320,17 @@ class ACME():
         else:
             return self._explanation(local=False)['feature_importance']
     
-    def sum_local_scores(self,dataframe):
+    def sum_local_scores(self, dataframe, weights = {}):
         '''
         Anomaly detection only: explain every row of the dataframe and add up the local importances,
         so that bar_plot() shows the importance aggregated over those observations.
+        `weights` are the AD importance weights, see feature_importance.
         '''
         if self._task not in ['ad','anomaly detection']:
             raise ValueError("sum_local_scores is only available for the anomaly detection task")
-        for idx in dataframe.index:
-            tmp = self.explain_local(dataframe.loc[idx,self._features])
-            tmp.feature_importance(local=True,sum_local=True)
+        # iterrows and not loc: the index may have duplicates
+        for _, row in dataframe[self._features].iterrows():
+            self.explain_local(row).feature_importance(local=True, weights=weights, sum_local=True)
             
     
     def reset_local_sum_importance(self):

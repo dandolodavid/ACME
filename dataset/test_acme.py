@@ -616,3 +616,15 @@ def test_methods_called_too_early_say_what_to_call(abc):  # issue #44
     for call in calls(True):
         with pytest.raises(RuntimeError, match=r'call explain_local\(\)'):
             call()
+
+
+def test_sum_local_scores_with_duplicated_index_and_weights(ad):  # issue #43
+    kind, data, acme = ad
+    rows = data.loc[kind == 1].head(3)
+    weights = {'ratio': 0, 'distance': 0, 'change': 0, 'delta': 1}
+    expected = sum(acme.explain_local(r).feature_importance(local=True, weights=weights)['importance'][AD_FEATURES] for _, r in rows[AD_FEATURES].iterrows())
+    acme.reset_local_sum_importance()
+    acme.sum_local_scores(rows.set_axis([5, 5, 6]), weights=weights)
+    bars = acme.bar_plot().data[0]
+    acme.reset_local_sum_importance()
+    assert np.allclose(pd.Series(bars.x, index=bars.y)[AD_FEATURES], expected, atol=1e-3)
