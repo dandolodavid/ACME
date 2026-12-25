@@ -643,3 +643,23 @@ def test_plots_do_not_round_the_data(abc, cls):  # issue #31
     multi = ACME(model, 'pred', features=CLS_FEATURES, task='class', K=10).explain(data)
     first_class = multi.summary_plot().data[-1]
     assert np.allclose(np.sort(first_class.x), np.sort(multi.feature_importance()['importance_class_0']), rtol=1e-9, atol=0)
+
+
+def test_multiclass_feature_exploration_is_per_class(cls):  # issue #35
+    model, data = cls
+    acme = ACME(model, 'pred', features=CLS_FEATURES, task='class', K=10).explain(data)
+    baselines = acme.metadata()['global_explain']['baseline_pred']
+    assert np.isclose(sum(baselines.values()), 1)
+    for label in (0, 1, 2):
+        single = ACME(model, 'pred', features=CLS_FEATURES, task='class', K=10).explain(data, label_class=label)
+        table = acme.feature_exploration('x1', label_class=str(label))
+        expected = single.feature_exploration('x1')
+        assert np.allclose(table[['predict', 'effect', 'baseline_prediction']], expected[['predict', 'effect', 'baseline_prediction']])
+        assert np.isclose(baselines[label], single.metadata()['global_explain']['baseline_pred'])
+        assert acme.feature_exploration('x1', label_class=label, plot=True).data[0].base == expected['baseline_prediction'].iloc[0]
+    with pytest.raises(ValueError, match='label_class'):
+        acme.feature_exploration('x1')
+    with pytest.raises(ValueError, match='not found'):
+        acme.feature_exploration('x1', label_class=7)
+    acme.explain_local(data.iloc[0], label_class=2)
+    assert len(acme.feature_exploration('x1', local=True)) == 11
