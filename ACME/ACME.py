@@ -13,7 +13,7 @@ def _class_index(class_map, label_class):
     match = np.where(class_map.astype(str) == str(label_class))[0]
     if len(match) > 0:
         return match[0]
-    raise ValueError('label_class ' + repr(label_class) + ' not found in model.classes_ ' + str(class_map.tolist()))
+    raise ValueError('label_class ' + repr(label_class) + ' not found in the classes ' + str(class_map.tolist()))
 
 REGRESSION_TASKS = ['r', 'reg', 'regression']
 CLASSIFICATION_TASKS = ['c', 'class', 'classification']
@@ -185,6 +185,10 @@ class ACME():
                 class_stack_importance.append(importance_table)
                 class_stack_feature_table.append(feature_table)
             
+            # one baseline prediction per class, as for the importance
+            if len(label_list) > 1:
+                baseline_pred = {class_map[lab]: result[2] for lab, result in zip(label_list, results)}
+
             # concat the results
             feature_table = pd.concat(class_stack_feature_table)
             feature_table['class'] = feature_table['class'].map(label_dict)
@@ -341,7 +345,7 @@ class ACME():
         '''
         self._sum_local_scores = pd.Series(0, index=self._features)
 
-    def feature_exploration(self, feature, local=False, plot=False):
+    def feature_exploration(self, feature, local=False, plot=False, label_class=None):
         '''
         Generate anomaly detection feature exploration table or a plot for local observation that, 
         choosen a specific feature, shows how the anomaly score can change beacuse of the feature.
@@ -352,6 +356,8 @@ class ACME():
             selected feature's name
         - plot : bool
             if true returns the plot, else returs the table
+        - label_class : str,int (default None)
+            classification only: class to explore. Required if explain() was run on several classes
 
         Returns:
         --------
@@ -363,6 +369,14 @@ class ACME():
             table = self._explanation(local=True)['meta']
         else:
             table = self._explanation(local=False)['meta']
+
+        # every class has its own predictions and baseline: explore one at a time
+        if self._task in CLASSIFICATION_TASKS:
+            classes = np.array(table['class'].unique())
+            if label_class is not None:
+                table = table[table['class'] == classes[_class_index(classes, label_class)]]
+            elif len(classes) > 1:
+                raise ValueError('several classes were explained, choose one with label_class: ' + str(classes.tolist()))
 
         # build the correct feature exploration table
         if self._task in ['ad','anomaly detection']:

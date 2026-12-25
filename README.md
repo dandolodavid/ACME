@@ -241,7 +241,7 @@ For anomaly detection with `local=False`, if local scores were accumulated (see 
 <br>
 
 <details>
-  <summary><b>ACME.feature_exploration(feature, local=False, plot=False)</b></summary>
+  <summary><b>ACME.feature_exploration(feature, local=False, plot=False, label_class=None)</b></summary>
 
 Show how the prediction changes when the selected feature moves across its quantiles (a "what if" analysis).
 For anomaly detection, each quantile is also labelled `normal` or `anomalies` depending on whether the resulting score crosses 0.5.
@@ -256,6 +256,9 @@ For anomaly detection, each quantile is also labelled `normal` or `anomalies` de
 
     - plot : bool (default False)
         if True return a plotly figure, else return the table
+
+    - label_class : str, int (default None)
+        classification only. The class to explore: required if `explain` was run on all the classes
 
     Returns:
 
@@ -323,6 +326,7 @@ Return the baseline used by ACME: the mean/mode vector (global) or the explained
   <summary><b>ACME.metadata()</b></summary>
 
 Return a dict with the model, the target, the features, the task, K, the score function, and the raw global and local explanations.
+When several classes were explained, `['global_explain']['baseline_pred']` is a dict with one baseline prediction per class.
 
 </details>
 
