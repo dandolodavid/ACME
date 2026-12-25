@@ -3,6 +3,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from ACME.visual_utils import colors as PALETTE
+from ACME.utils import is_anomaly
 
 TEMPLATE = 'plotly_white'
 
@@ -81,7 +82,7 @@ def ACME_summary_plot(plot_df, meta):
 
     #set the color for the local score line
     if meta['local'] and (meta['task'] in ['ad','anomaly detection']):
-        color_local = 'red' if meta['x'] >= 0.5 else 'blue'
+        color_local = 'red' if is_anomaly(meta['x']) else 'blue'
     else:
         color_local = 'black'
     
@@ -178,7 +179,7 @@ def feature_exploration_plot(table, feature, task):
 
     # set colors based on task
     if task in ['ad','anomaly detection']:
-        color = 'red' if actual_score >= 0.5 else 'blue'
+        color = 'red' if is_anomaly(actual_score) else 'blue'
     else: 
         color = 'black'
 

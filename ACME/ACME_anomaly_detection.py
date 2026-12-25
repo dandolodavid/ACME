@@ -2,6 +2,7 @@ import warnings
 import pandas as pd
 import numpy as np
 from ACME.ACME_plot import ACME_summary_plot, feature_exploration_plot
+from ACME.utils import is_anomaly
 TOL = 1e-6
 
 def build_anomaly_detection_feature_exploration_table(local_table, feature):
@@ -20,7 +21,7 @@ def build_anomaly_detection_feature_exploration_table(local_table, feature):
     # calculate the effect 
     feature_table = local_table.loc[feature].copy()
     feature_table['direction'] = 'normal'
-    feature_table.loc[feature_table['predict'] > 0.5,'direction'] = 'anomalies'
+    feature_table.loc[is_anomaly(feature_table['predict']),'direction'] = 'anomalies'
     feature_table['effect'] = feature_table['predict'] - feature_table['baseline_prediction']
 
     return feature_table
@@ -73,7 +74,7 @@ def computeAnomalyDetectionImportance(local_table, weights={}):
         tmp = local_table.loc[feature].copy()
 
         # search when the sign changes
-        tmp['state_pred_change'] = (np.sign(tmp['baseline_prediction']*2-1) != np.sign(tmp['predict']*2-1)).astype(int)
+        tmp['state_pred_change'] = (is_anomaly(tmp['baseline_prediction']) != is_anomaly(tmp['predict'])).astype(int)
 
         tmp = tmp.reset_index(drop=True)
         # calculate quantile distance
@@ -93,7 +94,7 @@ def computeAnomalyDetectionImportance(local_table, weights={}):
         ratio = (local_score - min_score)/(delta+1e-8)
         
         # change
-        if min_score<0.5 and max_score>=0.5:
+        if is_anomaly(min_score) != is_anomaly(max_score):
             change=1
         else:
             change=0

@@ -668,3 +668,18 @@ def test_multiclass_feature_exploration_is_per_class(cls):  # issue #35
 @pytest.mark.skipif(int(pd.__version__.split('.')[0]) >= 3, reason='the option does nothing since pandas 3')
 def test_import_leaves_the_pandas_options_alone():  # issue #50
     assert pd.options.mode.chained_assignment == 'warn'
+
+
+def test_ad_score_of_exactly_half_is_an_anomaly_everywhere():  # issue #36
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({'a': rng.uniform(size=2000), 'b': rng.normal(size=2000)})
+    steps = lambda m, X: np.select([X[:, 0] > 0.5, X[:, 0] > 0.2], [0.7, 0.5], 0.3)
+    acme = ACME(NoPredict(), 'y', features=['a', 'b'], task='ad', score_function=steps).explain(df)
+    acme.explain_local(pd.Series({'a': 0.52, 'b': 0.0}))
+    imp = acme.feature_importance(local=True).loc['a']
+    assert imp['change'] == 1 and 0.3 < imp['distance_to_change'] < 0.35  # the flip is at a = 0.2, not at 0.5
+    table = acme.feature_exploration('a', local=True)
+    assert (table.loc[table['predict'] == 0.5, 'direction'] == 'anomalies').all()
+    # from a score of exactly 0.5, only going below is a flip
+    acme.explain_local(pd.Series({'a': 0.4, 'b': 0.0}))
+    assert 0.18 < acme.feature_importance(local=True).loc['a', 'distance_to_change'] < 0.23

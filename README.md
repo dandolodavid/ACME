@@ -22,7 +22,7 @@ ACME studies how the model reacts when one feature at a time moves across its di
 
 ### Anomaly detection importance
 
-For anomaly detection, the model's score must lie in `[0, 1]`, where `0` means fully normal, `1` means fully anomalous, and the decision threshold is `0.5`. Local importance is then a weighted combination of four sub-scores, computed by perturbing each feature of the observation:
+For anomaly detection, the model's score must lie in `[0, 1]`, where `0` means fully normal, `1` means fully anomalous, and the decision threshold is `0.5` (a score of exactly `0.5` is an anomaly). Local importance is then a weighted combination of four sub-scores, computed by perturbing each feature of the observation:
 
 | Sub-score | Meaning |
 |---|---|
