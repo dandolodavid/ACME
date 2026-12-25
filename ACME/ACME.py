@@ -505,7 +505,7 @@ class ACME():
             table = self._explanation(local=False)['feature_importance']
         
         
-        table = round(table.reset_index().rename(columns={'index':'feature'}),3)
+        table = table.reset_index().rename(columns={'index':'feature'})
         key = table['feature'].map(self._explanation(local=False)['feature_importance']['importance']) if (local and order == 'global') else table['importance']
         table = table.iloc[np.argsort(key.values, kind='stable')]
         if n_features:
@@ -520,7 +520,7 @@ class ACME():
                     template = TEMPLATE)
 
         fig.update_traces(marker_color = PALETTE[0], texttemplate = '%{x:.3g}', textposition = 'outside', cliponaxis = False,
-                          hovertemplate = 'Feature:<b>%{y}</b><br>Importance:%{x}')
+                          hovertemplate = 'Feature:<b>%{y}</b><br>Importance:%{x:.6~g}')
         fig.update_layout(height = _plot_height(len(table)))
         return fig.update_layout( title={ 'y':0.95, 'x':0.5, 'xanchor': 'center', 'yanchor': 'top'} )
     
