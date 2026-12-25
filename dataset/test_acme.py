@@ -601,3 +601,18 @@ def test_features_can_be_any_sequence(reg, kind):  # issue #42
     other = ACME(model, 'pred', features=kind(REG_FEATURES), cat_features=kind(['c']), K=50).explain(data)
     pd.testing.assert_frame_equal(other.feature_importance(), acme.feature_importance())
     other.explain_local(data.iloc[0])
+
+
+def test_methods_called_too_early_say_what_to_call(abc):  # issue #44
+    acme = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=linear_score)
+
+    def calls(local):
+        return [lambda: acme.feature_importance(local=local), lambda: acme.summary_plot(local=local), lambda: acme.bar_plot(local=local),
+                lambda: acme.feature_exploration('a', local=local), lambda: acme.summary_table(local=local), lambda: acme.baseline_values(local=local)]
+    for call in calls(False) + calls(True) + [lambda: acme.explain_local(abc.iloc[0])]:
+        with pytest.raises(RuntimeError, match=r'call explain\(\)'):
+            call()
+    acme.explain(abc)
+    for call in calls(True):
+        with pytest.raises(RuntimeError, match=r'call explain_local\(\)'):
+            call()
