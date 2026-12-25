@@ -61,6 +61,9 @@ class ACME():
         if input_as not in ('array', 'dataframe'):
             raise ValueError("input_as must be 'array' or 'dataframe', got " + repr(input_as))
 
+        # any sequence is accepted (e.g. df.columns), and the caller's list is never shared
+        features, cat_features = list(features), list(cat_features)
+
         self._model = model
         self._target = target
         self._features = features
