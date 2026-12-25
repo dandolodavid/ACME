@@ -514,3 +514,41 @@ def test_score_function_with_string_categories(string_cat):  # issue #34
     pd.testing.assert_frame_equal(acme.summary_table(), by_predict.summary_table())
     acme.explain_local(df.iloc[0][['a', 's']])
     assert np.isclose(acme.summary_table(local=True)['baseline_prediction'].iloc[0], 2 * df['a'][0] + 3 * (df['s'][0] == 'x'))
+
+
+def test_the_model_is_called_once(abc, cls):  # issue #45
+    calls = []
+
+    def score(m, X):
+        calls.append(len(X))
+        return linear_score(m, X)
+    acme = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=score).explain(abc)
+    assert calls == [1 + 3 * 10]
+    acme.explain_local(abc.iloc[0])
+    assert len(calls) == 2
+
+    model, data = cls
+
+    class Counting:
+        classes_ = model.classes_
+
+        def predict_proba(self, X):
+            calls.append(len(X))
+            return model.predict_proba(X)
+    calls.clear()
+    ACME(Counting(), 'pred', features=CLS_FEATURES, task='class', K=10).explain(data)
+    assert calls == [1 + 3 * 10]  # one call for all the classes
+
+
+@pytest.mark.parametrize('name', ['quantile', 'feature', 'type_feature', 'original', 'effect'])
+def test_features_named_like_internal_columns(abc, name):  # issue #41
+    expected = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=linear_score).explain(abc)
+    renamed = abc.rename(columns={'a': name})
+    acme = ACME(NoPredict(), 'y', features=[name, 'b', 'c'], K=10, score_function=linear_score).explain(renamed)
+    assert list(acme.feature_importance().index) == [name, 'b', 'c']
+    assert np.allclose(acme.feature_importance()['importance'], expected.feature_importance()['importance'])
+    acme.explain_local(renamed.iloc[0])
+    expected.explain_local(abc.iloc[0])
+    assert np.allclose(acme.feature_importance(local=True)['importance'], expected.feature_importance(local=True)['importance'])
+    for local in (False, True):
+        assert len(acme.summary_plot(local=local).data) > 0 and len(acme.feature_exploration(name, local=local, plot=True).data) > 0

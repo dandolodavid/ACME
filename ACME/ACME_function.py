@@ -21,12 +21,11 @@ def _one_score_per_row(predictions):
         return predictions[:, 0]
     return predictions
 
-def model_input(df, features, cat_dtypes=None):
+def model_input(X, cat_dtypes=None):
     '''
     What the model receives: a bare numpy array (default) or, when cat_dtypes is given, a DataFrame with
     the feature names as columns and the original dtype of the categorical features.
     '''
-    X = df[features]
     if cat_dtypes is None:
         return X.values
     return X.infer_objects().astype(cat_dtypes.to_dict())
@@ -38,39 +37,31 @@ def _score_input(df):
     except ValueError:
         return df.values.astype(object)
 
-def compute_baseline_predictions(model, baseline, task, score_function, class_to_analyze, cat_dtypes=None):
+def compute_predictions(model, Z, task, score_function, cat_dtypes=None):
     '''
-    '''
-    if score_function:
-        # if the score function is available
-        baseline_pred = _one_score_per_row(score_function(model, _score_input(baseline)))[0]
-        
-    elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
-        # baseline prediction
-        baseline_pred = _one_score_per_row(model.predict(model_input(baseline, list(baseline.columns), cat_dtypes)))[0]
-        
-    elif task in ['c','class','classification']:
-        baseline_pred =  model.predict_proba(model_input(baseline, list(baseline.columns), cat_dtypes))[0][class_to_analyze]
-
-    return baseline_pred
-    
-def compute_predictions(model, Z, features, task, score_function, class_to_analyze, cat_dtypes=None):
-    '''
+    One prediction per row of Z; for classification (without a score_function) one column per class.
     '''
     if score_function:
-        # if the score function is available
-        predictions = _one_score_per_row(score_function(model, _score_input(Z[features])))
-        
-    elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
-        # prediciton
-        predictions = _one_score_per_row(model.predict(model_input(Z.drop(columns='quantile'), features, cat_dtypes)))
-        
-    elif task in ['c','class','classification']:
-        # prediciton
+        return _one_score_per_row(score_function(model, _score_input(Z)))
+    if task in ['c','class','classification']:
         # asarray also covers models whose predict_proba returns a DataFrame
-        predictions = np.asarray(model.predict_proba(model_input(Z.drop(columns='quantile'), features, cat_dtypes)))[:,class_to_analyze]
+        return np.asarray(model.predict_proba(model_input(Z, cat_dtypes)))
+    return _one_score_per_row(model.predict(model_input(Z, cat_dtypes)))
 
-    return predictions
+def _select_class(predictions, class_to_analyze):
+    return predictions[:, class_to_analyze] if predictions.ndim == 2 else predictions
+
+def perturbed_rows(baseline, grids):
+    '''
+    Everything the model has to predict: the baseline (row 0) followed, for each feature of `grids`
+    ({feature: values}), by one copy of the baseline per value with that feature replaced.
+    '''
+    blocks = [baseline]
+    for feature, values in grids.items():
+        block = baseline.loc[baseline.index.repeat(len(values))].reset_index(drop=True)
+        block[feature] = values
+        blocks.append(block)
+    return pd.concat(blocks, ignore_index=True)
 
 def build_feature_exploration_table(table, feature):
     '''
@@ -96,9 +87,9 @@ def build_feature_exploration_table(table, feature):
 
     return feature_table
 
-def create_quantile_feature_matrix(dataframe, feature, K, robust = False):
+def quantile_grid(dataframe, feature, K, robust = False):
     '''
-    Create a matrix with K row, made by all the columns dataframe mean values, except for the 'feature', which is replaced by K quantiles of the feature empiracal distribution.
+    K quantiles of the empirical distribution of a numeric feature, the one of its mean (the baseline) included.
 
     Params:
     ------
@@ -113,10 +104,11 @@ def create_quantile_feature_matrix(dataframe, feature, K, robust = False):
 
     Returns:
     -------
-    - Z : pd.DataFrame
+    - values, quantile levels, percentile function of the feature
     '''
-    
-    x_base = dataframe.mean()
+    x_j = dataframe[feature].dropna().values
+    if len(x_j) == 0:
+        raise ValueError('feature ' + repr(feature) + ' has only missing values')
 
     if robust:
         min_q = 0.05
@@ -131,45 +123,17 @@ def create_quantile_feature_matrix(dataframe, feature, K, robust = False):
         quantile = [ min_q, max_q ]
     
     percentile_function = _percentileofscore(dataframe,feature)
-    baseline_exact_quantile = get_exact_quantile(percentile_function=percentile_function, baseline_value=x_base[feature])
+    baseline_exact_quantile = get_exact_quantile(percentile_function=percentile_function, baseline_value=dataframe[feature].mean())
     quantile = np.sort(list(quantile) + [baseline_exact_quantile])
 
-    x_j = dataframe[feature].dropna().values
-    if len(x_j) == 0:
-        raise ValueError('feature ' + repr(feature) + ' has only missing values')
-    x_j_k = np.quantile(x_j,quantile)
-    
-    Z = pd.DataFrame( x_base ).T
-    Z = pd.concat([Z]*len(x_j_k), ignore_index=True)
-    Z[feature] = x_j_k
-    Z['quantile'] = quantile
-   
-    return Z, percentile_function
+    return np.quantile(x_j,quantile), quantile, percentile_function
 
-def create_level_variable_matrix(dataframe, feature):
+def level_grid(dataframe, feature):
     '''
-    Params:
-    -------
-    - dataframe : pd.DataFrame
-        input dataframe
-    - feaure : str
-        feature name
-
-    Returns:
-    -------
-    - Z : pd.DataFrame
+    Levels of a categorical feature, and their position in [0,1].
     '''
-    
-    x_j_k = np.unique(dataframe[feature].to_list())
-    # same tie-break as the categorical baseline in computeACME
-    x_most_freq = dataframe.mode().iloc[0]
-    
-    Z = pd.DataFrame( x_most_freq ).T
-    Z = pd.concat([Z]*len(x_j_k), ignore_index=True)
-    Z[feature] = x_j_k
-    Z['quantile'] = np.linspace(0,1,len(x_j_k))
-    
-    return Z
+    levels = np.unique(dataframe[feature].to_list())
+    return levels, np.linspace(0,1,len(levels))
 
 def nearest_quantile(dataframe, local_value, cat_features):
     '''
@@ -198,7 +162,7 @@ def nearest_quantile(dataframe, local_value, cat_features):
     
     return quantile.values[0]
 
-def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, class_to_analyze = None, score_function = None, cat_dtypes = None ):
+def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, classes = (None,), score_function = None, cat_dtypes = None ):
     '''
     Params:
     -------
@@ -216,8 +180,8 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
         number of quantiles to use
     - robust : bool (default False)
         if uses the range [0.05, 0.95] for the quantiles instead fo [0,1]
-    - class_to_analyze: int, str (default None)
-        class to analyze in case of classification. If None the entire classification system is analyzed. 
+    - classes: [int]
+        positions in model.classes_ of the classes to analyze in case of classification
     - score_function: fun(model, x)
         a function that has in input the model and the input data to realize the prediction. It must return a numeric score
     - cat_dtypes: pd.Series (default None)
@@ -225,120 +189,76 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
 
     Returns:
     -------
-    - table : pd.DataFrame
-        table with computation done on each feature
-    - importance_table : pd.DataFrame
-        table with importance score
-    - baseline_pred : float
-        predictions on the baseline
+    - results : [(table, importance_table, baseline_pred)], one for each class
+        * table : pd.DataFrame
+            table with computation done on each feature
+        * importance_table : pd.DataFrame
+            table with importance score
+        * baseline_pred : float
+            predictions on the baseline
     - baseline : pd.DataFrame
         baseline feature values
+    - percentile_functions : dict
+        percentile function of each numeric feature
     '''    
 
-    # for all features containers 
-    table = pd.DataFrame()
-    importance_table = pd.DataFrame()
-    percentile_functions={}
+    numeric_features = numeric_df.columns.to_list() if numeric_df is not None else []
+    cat_features = cat_df.columns.to_list() if cat_df is not None else []
 
-    # divide numeric and cat feature
-    if type(numeric_df) != type(None): #chek if the dataframe is empty
-        numeric_features = numeric_df.columns.to_list()
-    else:
-        numeric_features = []
-    if type(cat_df) != type(None): #chek if the dataframe is empty
-        cat_features = cat_df.columns.to_list()
-    else:
-        cat_features = []
+    ## baseline: mean of the numeric features, mode of the categorical ones
+    ## (mode() returns one row per tied mode: keep only the first)
+    numeric_baseline = pd.DataFrame(numeric_df.mean()).T if numeric_features else pd.DataFrame()
+    cat_baseline = cat_df.mode().iloc[[0]] if cat_features else pd.DataFrame()
+    baseline = pd.concat([numeric_baseline, cat_baseline],axis=1)[features]
 
-    # for every feature, we compute the predictions based on the feature quantiles
-    # create the variable-quantile matrix
+    ## grid of every feature: the quantiles of the numeric ones, the levels of the categorical ones
+    grids = {}
+    percentile_functions = {}
+    meta = []
     for feature in features:
-        
-        # containers 
-        features_df = pd.DataFrame()
-       
-        ## ------------------
-        ## find the baseline
-        ## ------------------
-
-        # if there are numeric features take the mean, else set to an empty df
-        if len(numeric_features) > 0:
-            numeric_baseline = pd.DataFrame(numeric_df.mean()).T
-        else : 
-            numeric_baseline = pd.DataFrame()
-        # if there are categoric features take the mode, else set to an empty df
-        if len(cat_features) > 0:
-            # mode() returns one row per tied mode: keep only the first
-            cat_baseline = cat_df.mode().iloc[[0]]
-        else : 
-            cat_baseline = pd.DataFrame()
-        
-        # save the baseline
-        baseline = pd.DataFrame(pd.concat([numeric_baseline, cat_baseline],axis=1))[features]
-
-        ## --------------------------------------------------------------------------------------------------------------------------------
-        ## for every numeric feature, we compute the predictions based on the feature quantiles and create the variable-quantile matrix
-        ## for every cat feature, we compute the predictions based on the feature levels and create the variable-levels matrix         
-        ## --------------------------------------------------------------------------------------------------------------------------------
-        
-        if feature in cat_features:
-            Z_numeric = numeric_baseline
-            if cat_features != []:
-                Z_cat = create_level_variable_matrix( cat_df, feature) 
-                Z = pd.concat( [ Z_numeric.loc[Z_numeric.index.repeat(len(Z_cat))].reset_index(drop=True) , Z_cat.reset_index(drop=True) ] , axis = 1 )
-            else:
-                Z = Z_numeric
+        is_cat = feature in cat_features
+        if is_cat:
+            grids[feature], quantile = level_grid(cat_df, feature)
         else:
-            Z_numeric, perc_function = create_quantile_feature_matrix( numeric_df, feature, K, robust = robust )
-            percentile_functions[feature] = perc_function
-            if cat_features != []:
-                Z_cat = cat_baseline
-                Z = pd.concat( [ Z_cat.loc[Z_cat.index.repeat(len(Z_numeric))].reset_index(drop=True), Z_numeric.reset_index(drop=True) ] , axis = 1  )
-            else:
-                Z = Z_numeric
-        
-        ## ------------------------------------
-        ##  Get baseline predictions for task
-        ## ------------------------------------
+            grids[feature], quantile, percentile_functions[feature] = quantile_grid(numeric_df, feature, K, robust = robust)
+        feature_meta = pd.DataFrame({'original': grids[feature], 'quantile': quantile}, index = np.repeat(feature, len(quantile)))
+        feature_meta['type_feature'] = 'categorical' if is_cat else 'numeric'
+        feature_meta['baseline_quantile'] = nearest_quantile(feature_meta, baseline[feature].values[0], is_cat)
+        meta.append(feature_meta)
+    meta = pd.concat(meta).rename_axis('feature')
+    meta['size'] = 0.05
 
-        baseline_pred = compute_baseline_predictions(model=model, baseline=baseline, task=task, score_function=score_function, class_to_analyze = class_to_analyze, cat_dtypes=cat_dtypes)
-        predictions = compute_predictions(model=model, Z=Z, features = features, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
+    ## a single call to the model, whatever the number of features and classes
+    all_predictions = compute_predictions(model=model, Z=perturbed_rows(baseline, grids), task=task, score_function=score_function, cat_dtypes=cat_dtypes)
 
-        ## ------------------------------------------------------------------------------------------------
-        ## build the dataframe with the standardize_effect, the predictions and the original effects
-        ## ------------------------------------------------------------------------------------------------
-        effects = predictions - baseline_pred
+    results = []
+    for class_to_analyze in classes:
+        predictions = _select_class(all_predictions, class_to_analyze)
+        baseline_pred, predictions = predictions[0], predictions[1:]
+
         # paper Eq. 2: effect relative to the baseline prediction (not to the grid mean)
-        features_df['effect'] = effects / np.sqrt( np.var(effects)+0.0001 ) * ( max(predictions) - min(predictions) )
+        effects = []
+        start = 0
+        for feature in features:
+            feature_predictions = predictions[start:start + len(grids[feature])]
+            start += len(grids[feature])
+            effect = feature_predictions - baseline_pred
+            effects.append( effect / np.sqrt( np.var(effect)+0.0001 ) * ( max(feature_predictions) - min(feature_predictions) ) )
 
-        features_df['predict'] = predictions
-        features_df['baseline_prediction'] = baseline_pred
-        features_df['original'] = Z[feature].values
-        features_df['quantile'] = Z['quantile'].values
-    
-        if task  in ['c','class','classification']:
-            features_df['class'] = class_to_analyze
+        table = meta.copy()
+        table.insert(0, 'effect', np.concatenate(effects))
+        table.insert(1, 'predict', predictions)
+        table.insert(2, 'baseline_prediction', baseline_pred)
+        if task in ['c','class','classification']:
+            table.insert(5, 'class', class_to_analyze)
 
-        if feature in cat_features:
-            features_df['type_feature'] = 'categorical'
-        else:
-            features_df['type_feature'] = 'numeric'
-
-        near_quantile = nearest_quantile(features_df, baseline[feature].values[0], feature in cat_features)
-        features_df['baseline_quantile'] = near_quantile
-
-        features_df['size'] = 0.05
-        
-        features_df.index = np.repeat(feature, len(predictions))
-        features_df.index.name = 'feature'
-        table = pd.concat([table, features_df])
-    
-    # calculate importance and merge with the table
-    importance_table = table[['effect']].abs().reset_index().groupby('feature')[['effect']].mean().sort_values('effect',ascending=False).rename(columns={'effect':'importance'})
-    table = table.merge(importance_table, how = 'left', right_index=True, left_index=True)
+        # calculate importance and merge with the table
+        importance_table = table[['effect']].abs().reset_index().groupby('feature')[['effect']].mean().sort_values('effect',ascending=False).rename(columns={'effect':'importance'})
+        table = table.merge(importance_table, how = 'left', right_index=True, left_index=True)
+        results.append((table, importance_table, baseline_pred))
 
     #### TBD : at the moment, importance given in local interpretability and saved in local table is not the same obtained by global interpretability
-    return table, importance_table, baseline_pred, baseline, percentile_functions
+    return results, baseline, percentile_functions
 
 def predictACME(model, series, features, percentile_functions, meta_table, task, score_function, class_to_analyze, cat_dtypes=None):
     '''
@@ -348,9 +268,7 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
     cat_features = meta_table.loc[meta_table['type_feature']=='categorical'].index.unique().tolist()
     num_features = meta_table.loc[meta_table['type_feature']=='numeric'].index.unique().tolist()
 
-    # prediction on baseline
     baseline = pd.DataFrame(series[features]).T
-    baseline_pred = compute_baseline_predictions(model=model, baseline=baseline, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
     
     # take the necessary info from the table
     # the quantile grid depends only on the data: a multiclass meta table repeats it once per class
@@ -362,10 +280,8 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
     # 2) generate the perturbated observations using the quantile learned in the fit procedure
     # 3) generating metadata
     # Then we are calculating the associated predictions and save the output in the format required for the plot
-    # One block per feature (the observation repeated once per grid point, with the feature replaced):
-    # building it row by row makes the cost grow with n_features x K pandas operations.
 
-    blocks = []
+    grids = {}
     meta = {'feature': [], 'quantile': [], 'original': [], 'type_feature': []}
 
     for feature in features:
@@ -377,19 +293,16 @@ def predictACME(model, series, features, percentile_functions, meta_table, task,
             originals = [baseline[feature].values[0]] + originals
             quantiles = [get_exact_quantile(percentile_functions[feature], baseline[feature])[0]] + quantiles
 
-        block = baseline.loc[baseline.index.repeat(len(originals))].reset_index(drop=True)
-        block[feature] = originals
-        blocks.append(block)
-
+        grids[feature] = originals
         meta['feature'] += [feature] * len(originals)
         meta['quantile'] += quantiles
         meta['original'] += originals
         meta['type_feature'] += [feature_table['type_feature'].iloc[0]] * len(originals)
 
-    Z = pd.concat(blocks).reset_index(drop=True)
     table = pd.DataFrame(meta)
-    Z = pd.concat([Z,table],axis=1).drop(columns=['original'])
-    predictions = compute_predictions(model=model, Z=Z, features=features, task=task, score_function=score_function, class_to_analyze=class_to_analyze, cat_dtypes=cat_dtypes)
+    predictions = compute_predictions(model=model, Z=perturbed_rows(baseline, grids), task=task, score_function=score_function, cat_dtypes=cat_dtypes)
+    predictions = _select_class(predictions, class_to_analyze)
+    baseline_pred, predictions = predictions[0], predictions[1:]
     
     table['predict'] = predictions
     table['baseline_prediction'] = baseline_pred
