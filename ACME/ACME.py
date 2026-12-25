@@ -136,11 +136,12 @@ class ACME():
 
         # compute local acme for regression or classifiction  
         if self._task in ['r','reg','regression'] or self._task in ['ad','anomaly detection']: 
-            feature_table, importance_table, baseline_pred, baseline, perc_functions = computeACME( model = self._model, task = self._task, 
-                                                                                features = self._features, 
-                                                                                numeric_df = self._numeric_df, cat_df = self._cat_df,
-                                                                                score_function = self._score_function, cat_dtypes = self._cat_dtypes,
-                                                                                K = self._K, robust = robust )
+            results, baseline, perc_functions = computeACME( model = self._model, task = self._task, 
+                                                             features = self._features, 
+                                                             numeric_df = self._numeric_df, cat_df = self._cat_df,
+                                                             score_function = self._score_function, cat_dtypes = self._cat_dtypes,
+                                                             K = self._K, robust = robust )
+            feature_table, importance_table, baseline_pred = results[0]
         if self._task  in ['c','class','classification']:
             
             class_stack_importance = []
@@ -154,13 +155,13 @@ class ACME():
             
             # explore every label
             
-            for lab in label_list:
+            results, baseline, perc_functions = computeACME( model = self._model, task = self._task,
+                                                             features = self._features, classes = label_list,
+                                                             numeric_df = self._numeric_df, cat_df = self._cat_df,
+                                                             score_function = self._score_function, cat_dtypes = self._cat_dtypes,
+                                                             K=self._K, robust = robust )
+            for lab, (feature_table, importance_table, baseline_pred) in zip(label_list, results):
                 label_dict[lab] = class_map[lab]
-                feature_table, importance_table, baseline_pred, baseline, perc_functions = computeACME( model = self._model, task = self._task,
-                                                                                    features = self._features, class_to_analyze = lab,
-                                                                                    numeric_df = self._numeric_df, cat_df = self._cat_df,
-                                                                                    score_function = self._score_function, cat_dtypes = self._cat_dtypes,
-                                                                                    K=self._K, robust = robust )
                 
                 # rename the columns in case of multilabel
                 if len(label_list) > 1:
