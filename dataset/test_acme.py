@@ -491,3 +491,18 @@ def test_score_function_returning_a_column_vector(abc):  # issue #32
     column.explain_local(abc.iloc[0])
     flat.explain_local(abc.iloc[0])
     pd.testing.assert_frame_equal(column.summary_table(local=True), flat.summary_table(local=True))
+
+
+@pytest.mark.parametrize('n_outputs', [2, 3])
+def test_multi_output_models_are_refused(abc, n_outputs):  # issue #33
+    outputs = lambda X: np.column_stack([linear_score(None, X)] * n_outputs)
+
+    class MultiOutput:
+        def predict(self, X):
+            return outputs(X)
+    with pytest.raises(ValueError, match='one prediction per row'):
+        ACME(MultiOutput(), 'y', features=['a', 'b', 'c'], K=10).explain(abc)
+    with pytest.raises(ValueError, match='one prediction per row'):
+        ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=10, score_function=lambda m, X: outputs(X)).explain(abc)
+    # the way out suggested by the message
+    ACME(MultiOutput(), 'y', features=['a', 'b', 'c'], K=10, score_function=lambda m, X: m.predict(X)[:, 1]).explain(abc)

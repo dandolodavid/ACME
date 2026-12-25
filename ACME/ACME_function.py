@@ -11,10 +11,13 @@ def _percentileofscore(dataframe, feature):
 def get_exact_quantile(percentile_function, baseline_value):
     return percentile_function(score = baseline_value)/100
 
-def _first_column(predictions):
-    '''Models may return (n,1) (or (n,2), keep the first column): ACME needs one score per row.'''
+def _one_score_per_row(predictions):
+    '''Flatten (n,1) predictions. More columns are refused: keeping one would silently ignore the others.'''
     predictions = np.asarray(predictions)
-    if predictions.ndim == 2 and predictions.shape[1] in (1, 2):
+    if predictions.ndim == 2:
+        if predictions.shape[1] != 1:
+            raise ValueError('ACME needs one prediction per row, got ' + str(predictions.shape[1]) + ' columns: '
+                             'use a score_function that returns the output to explain')
         return predictions[:, 0]
     return predictions
 
@@ -34,11 +37,11 @@ def compute_baseline_predictions(model, baseline, task, score_function, class_to
     if score_function:
         # if the score function is available
         baseline = np.array(baseline.values, dtype=np.float64)
-        baseline_pred = _first_column(score_function(model, baseline))[0]
+        baseline_pred = _one_score_per_row(score_function(model, baseline))[0]
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # baseline prediction
-        baseline_pred = _first_column(model.predict(model_input(baseline, list(baseline.columns), cat_dtypes)))[0]
+        baseline_pred = _one_score_per_row(model.predict(model_input(baseline, list(baseline.columns), cat_dtypes)))[0]
         
     elif task in ['c','class','classification']:
         baseline_pred =  model.predict_proba(model_input(baseline, list(baseline.columns), cat_dtypes))[0][class_to_analyze]
@@ -51,12 +54,12 @@ def compute_predictions(model, Z, features, task, score_function, class_to_analy
     if score_function:
         # if the score function is available
         matrix_Z = np.array(Z.drop(columns='quantile')[features].values, dtype=np.float64)
-        predictions = _first_column(score_function(model, matrix_Z))
+        predictions = _one_score_per_row(score_function(model, matrix_Z))
         # predictions = score_function( model, Z.drop(columns='quantile')[features].values )
         
     elif task in ['r','reg','regression'] or task in ['ad','anomaly detection']:
         # prediciton
-        predictions = _first_column(model.predict(model_input(Z.drop(columns='quantile'), features, cat_dtypes)))
+        predictions = _one_score_per_row(model.predict(model_input(Z.drop(columns='quantile'), features, cat_dtypes)))
         
     elif task in ['c','class','classification']:
         # prediciton
