@@ -699,3 +699,16 @@ def test_ad_needs_a_score_in_0_1(ad):  # issue #38
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         acme.explain(data, robust=True).explain_local(data.iloc[0])
+
+
+@pytest.mark.parametrize('names', ['pqrst', 'ptqrs', 'tsrqp'])
+def test_ad_categorical_importance_does_not_depend_on_the_labels(names):  # issue #37
+    # same data and model, only the labels change: level 1 is the only one that makes the observation (level 0) normal
+    codes = np.random.default_rng(0).integers(0, 5, 500)
+    df = pd.DataFrame({'a': np.linspace(-1, 1, 500), 'g': [names[i] for i in codes]})
+    score = lambda m, X: np.where(X[:, 1] == names[0], 0.8, np.where(X[:, 1] == names[1], 0.2, 0.7))
+    acme = ACME(NoPredict(), 'y', features=['a', 'g'], cat_features=['g'], task='ad', K=10, score_function=score).explain(df)
+    acme.explain_local(pd.Series({'a': 0.0, 'g': names[0]}))
+    imp = acme.feature_importance(local=True).loc['g']
+    assert imp['change'] == 1 and imp['distance_to_change'] == 1
+    assert np.isclose(imp['importance'], 0.3 * 0.6 + 0.2 * 1 + 0.3 * 1)  # delta, ratio, change; nothing from the distance

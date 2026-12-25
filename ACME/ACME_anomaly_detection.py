@@ -79,6 +79,9 @@ def computeAnomalyDetectionImportance(local_table, weights={}):
         tmp = tmp.reset_index(drop=True)
         # calculate quantile distance
         tmp['quantile_distance'] = np.abs(tmp['quantile']-tmp['baseline_quantile'])
+        # the levels of a categorical feature have no order: any other level is at distance 1, as it always was with two levels
+        if tmp['type_feature'].iloc[0] == 'categorical':
+            tmp['quantile_distance'] = (tmp['quantile_distance'] > 0).astype(float)
 
         # local actual score
         local_score = tmp['baseline_prediction'].values[0]

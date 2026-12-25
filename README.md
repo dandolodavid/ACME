@@ -29,7 +29,7 @@ For anomaly detection, the model's score must lie in `[0, 1]`, where `0` means f
 | `delta` | range of anomaly scores reachable by changing only this feature |
 | `ratio` | where the current score lies inside that range |
 | `change` | `1` if changing this feature can flip the prediction (normal ↔ anomaly), else `0` |
-| `distance` | how many quantiles away the flip happens (the closer, the more important) |
+| `distance` | how many quantiles away the flip happens (the closer, the more important). The levels of a categorical feature have no order, so any other level is at distance `1` |
 
 The default weights are `{'ratio': 0.2, 'distance': 0.2, 'change': 0.3, 'delta': 0.3}`.
 
