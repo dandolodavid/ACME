@@ -23,6 +23,12 @@ def _check_order(order):
     if order not in ('local', 'global'):
         raise ValueError("order must be 'local' or 'global', got " + repr(order))
 
+def _check_ad_scores(predictions):
+    # a warning and not an error: detectors rescaled on the training scores may slightly exceed the range on perturbed rows
+    if not predictions.between(0, 1).all():
+        warnings.warn('anomaly scores should be in [0, 1] with the threshold at 0.5, got values in [' + f'{predictions.min():.4g}, {predictions.max():.4g}'
+                      + ']: check score_function, the importance may be meaningless', stacklevel=3)
+
 class ACME():
     
     def __init__(self, model, target, features=[], cat_features=[], K=50, task='regression', score_function=None, input_as='array'):
@@ -58,6 +64,8 @@ class ACME():
             raise ValueError('K must be an integer >= 2, got ' + repr(K))
         if task in REGRESSION_TASKS and hasattr(model, 'classes_'):
             warnings.warn("the model looks like a classifier but task='" + task + "': use task='classification' to explain its probabilities")
+        if task in AD_TASKS and score_function is None:
+            raise ValueError("task='" + task + "' needs a score_function returning an anomaly score in [0, 1] (0 = normal, 1 = anomaly, threshold at 0.5)")
         if input_as not in ('array', 'dataframe'):
             raise ValueError("input_as must be 'array' or 'dataframe', got " + repr(input_as))
 
@@ -156,6 +164,8 @@ class ACME():
                                                              score_function = self._score_function, cat_dtypes = self._cat_dtypes,
                                                              K = self._K, robust = robust )
             feature_table, importance_table, baseline_pred = results[0]
+            if self._task in AD_TASKS:
+                _check_ad_scores(feature_table['predict'])
         if self._task  in ['c','class','classification']:
             
             class_stack_importance = []
@@ -263,6 +273,8 @@ class ACME():
                     score_function=self._score_function,
                     class_to_analyze=class_to_analyze,
                     cat_dtypes=self._cat_dtypes)
+        if self._task in AD_TASKS:
+            _check_ad_scores(local_table['predict'])
         
         if self._task in ['c','class','classification']:
             local_table['class'] = local_table['class'].map({class_to_analyze : class_map[class_to_analyze]})

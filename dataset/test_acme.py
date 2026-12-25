@@ -683,3 +683,19 @@ def test_ad_score_of_exactly_half_is_an_anomaly_everywhere():  # issue #36
     # from a score of exactly 0.5, only going below is a flip
     acme.explain_local(pd.Series({'a': 0.4, 'b': 0.0}))
     assert 0.18 < acme.feature_importance(local=True).loc['a', 'distance_to_change'] < 0.23
+
+
+def test_ad_needs_a_score_in_0_1(ad):  # issue #38
+    _, data, acme = ad
+    model = acme.metadata()['model']
+    with pytest.raises(ValueError, match='needs a score_function'):
+        ACME(model, 'score', features=AD_FEATURES, task='ad')
+    raw = ACME(model, 'score', features=AD_FEATURES, task='ad', K=10, score_function=lambda m, X: m.predict(X))  # -1 / 1
+    with pytest.warns(UserWarning, match=r'should be in \[0, 1\]'):
+        raw.explain(data)
+    with pytest.warns(UserWarning, match=r'should be in \[0, 1\]'):
+        raw.explain_local(data.iloc[0])
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        acme.explain(data, robust=True).explain_local(data.iloc[0])
