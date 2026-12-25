@@ -663,3 +663,8 @@ def test_multiclass_feature_exploration_is_per_class(cls):  # issue #35
         acme.feature_exploration('x1', label_class=7)
     acme.explain_local(data.iloc[0], label_class=2)
     assert len(acme.feature_exploration('x1', local=True)) == 11
+
+
+@pytest.mark.skipif(int(pd.__version__.split('.')[0]) >= 3, reason='the option does nothing since pandas 3')
+def test_import_leaves_the_pandas_options_alone():  # issue #50
+    assert pd.options.mode.chained_assignment == 'warn'
