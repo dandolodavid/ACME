@@ -107,8 +107,6 @@ def quantile_grid(dataframe, feature, K, robust = False):
     - values, quantile levels, percentile function of the feature
     '''
     x_j = dataframe[feature].dropna().values
-    if len(x_j) == 0:
-        raise ValueError('feature ' + repr(feature) + ' has only missing values')
 
     if robust:
         min_q = 0.05
@@ -132,7 +130,8 @@ def level_grid(dataframe, feature):
     '''
     Levels of a categorical feature, and their position in [0,1].
     '''
-    levels = np.unique(dataframe[feature].to_list())
+    # NaN is not a level (np.unique would turn it into the string 'nan')
+    levels = np.unique(dataframe[feature].dropna().to_list())
     return levels, np.linspace(0,1,len(levels))
 
 def nearest_quantile(dataframe, local_value, cat_features):
@@ -204,6 +203,10 @@ def computeACME(model, features, numeric_df, cat_df, task, K, robust = False, cl
 
     numeric_features = numeric_df.columns.to_list() if numeric_df is not None else []
     cat_features = cat_df.columns.to_list() if cat_df is not None else []
+
+    for df in (numeric_df, cat_df):
+        if df is not None and df.isna().all().any():
+            raise ValueError('features with only missing values: ' + str(df.columns[df.isna().all()].tolist()))
 
     ## baseline: mean of the numeric features, mode of the categorical ones
     ## (mode() returns one row per tied mode: keep only the first)
