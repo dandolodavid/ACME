@@ -565,3 +565,21 @@ def test_importance_is_scale_invariant(abc):  # issue #30
 def test_constant_prediction_has_zero_importance(abc):  # issue #30: no 0/0
     acme = ACME(NoPredict(), 'y', features=['a', 'b', 'c'], K=20, score_function=lambda m, X: X[:, 0]).explain(abc)
     assert (acme.feature_importance()['importance'][['b', 'c']] == 0).all()
+
+
+@pytest.mark.parametrize('dtype', ['bool', 'boolean'])
+@pytest.mark.parametrize('input_as', ['array', 'dataframe'])
+def test_boolean_features_are_used_as_0_1(abc, dtype, input_as):  # issue #39
+    class Linear:
+        def predict(self, X):
+            return linear_score(None, np.asarray(X, dtype=float))
+    as_bool, as_float = abc.copy(), abc.copy()
+    as_bool['c'] = (abc['c'] > 0).astype(dtype)
+    as_float['c'] = (abc['c'] > 0).astype(float)
+    a, b = [ACME(Linear(), 'y', features=['a', 'b', 'c'], K=10, input_as=input_as).explain(df) for df in (as_bool, as_float)]
+    pd.testing.assert_frame_equal(a.summary_table(), b.summary_table())
+    before = as_bool.iloc[0].copy()
+    a.explain_local(as_bool.iloc[0])
+    b.explain_local(as_float.iloc[0])
+    pd.testing.assert_frame_equal(a.feature_importance(local=True), b.feature_importance(local=True))
+    pd.testing.assert_series_equal(as_bool.iloc[0], before)  # the caller's data is not touched
